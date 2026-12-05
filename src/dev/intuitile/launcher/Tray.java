@@ -209,8 +209,8 @@ final class Tray extends LinearLayout {
         TextView shown = style(new TextView(c));
         shown.setVisibility(GONE);
         box.addView(shown);
-        box.setContentDescription(sound ? "Volume: tap to mute, hold and slide to change"
-                : "Brightness: tap for adaptive, hold and slide to change");
+        box.setContentDescription(sound ? "Volume: tap to mute, hold and slide sideways to change"
+                : "Brightness: tap for adaptive, hold and slide sideways to change");
         int slop = android.view.ViewConfiguration.get(c).getScaledTouchSlop();
         float[] from = new float[2];
         boolean[] held = {false};
@@ -225,17 +225,17 @@ final class Tray extends LinearLayout {
         box.setOnTouchListener((v, e) -> {
             switch (e.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_DOWN:
-                    from[0] = e.getRawY();
+                    from[0] = e.getRawX();
                     held[0] = false;
                     box.postDelayed(hold, android.view.ViewConfiguration.getLongPressTimeout());
                     return true;
                 case android.view.MotionEvent.ACTION_MOVE:
                     if (!held[0]) {
-                        if (Math.abs(e.getRawY() - from[0]) > slop) box.removeCallbacks(hold);
+                        if (Math.abs(e.getRawX() - from[0]) > slop) box.removeCallbacks(hold);
                         return true;
                     }
-                    // a finger's sweep of about two widgets' height covers the whole range
-                    float f = Math.max(0, Math.min(1, from[1] + (from[0] - e.getRawY()) / theme.dp(240)));
+                    // sideways: right is more; most of the bar's width covers the whole range
+                    float f = Math.max(0, Math.min(1, from[1] + (e.getRawX() - from[0]) / theme.dp(240)));
                     set(sound, f);
                     shown.setText(Math.round(f * 100) + "%");
                     draw();
@@ -244,7 +244,7 @@ final class Tray extends LinearLayout {
                 case android.view.MotionEvent.ACTION_CANCEL:
                     box.removeCallbacks(hold);
                     if (!held[0] && e.getActionMasked() == android.view.MotionEvent.ACTION_UP
-                            && Math.abs(e.getRawY() - from[0]) <= slop) {
+                            && Math.abs(e.getRawX() - from[0]) <= slop) {
                         tap(sound);
                     }
                     held[0] = false;

@@ -856,7 +856,7 @@ final class SettingsMenu {
         Theme t = activity.theme;
         Tui w = window("Bar modules");
         w.note("Tap to show or hide, drag \u2261 to move. The first sits on the left, the rest on the right. "
-                + "Camera and mic show only while in use; hold volume or brightness and slide.");
+                + "Camera and mic show only while in use; hold volume or brightness and slide sideways.");
         w.arrange(new Tui.Order() {
             @Override public List<String> keys() { return new ArrayList<>(Tray.order(t)); }
             @Override public String name(String key) { return (Tray.on(t, key) ? "[x] " : "[ ] ") + key; }

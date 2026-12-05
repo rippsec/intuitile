@@ -31,7 +31,7 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
 - **Bar** (on by default): like polybar, a boxed line as wide as the widgets on every space, always below
   Android's status bar and the camera. Hold it to choose and order its modules: time, notifications `*`,
   camera and microphone (shown only while an app uses them), ringer, network (tap for the network panel),
-  volume (tap to mute; hold and slide up or down), brightness (tap for adaptive; hold and slide), weather
+  volume (tap to mute; hold and slide right or left), brightness (tap for adaptive; hold and slide), weather
   (icon, icon and temperature, or temperature, in °C or °F), lamp, battery and a gear for the settings.
   The first sits on the left, the others on the right. Icons only unless you choose to show the battery %.
   Holding the thin strip above the bar opens the same menu as holding an empty spot. Tap the `*` for a second row with the
