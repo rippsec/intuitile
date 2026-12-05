@@ -18,7 +18,11 @@ final class Theme {
     final SharedPreferences prefs;
     final int bg, fg, dim, line, press;
     /** Frames and divider lines: their own colour (else the theme's) and width. */
-    final int frame, stroke;
+    final int frame;
+    /** Frame and line width in pixels; changes live, see restyled(). */
+    int stroke;
+    /** Run when the opacity or the line width changes, so what is on screen follows. */
+    final java.util.List<Runnable> restyle = new java.util.ArrayList<>();
     /** Off unless asked for: pages and windows then appear at once. */
     final boolean animations;
     static final String[] FONTS = {"atkinson", "jetbrains", "terminus", "tinos", "0xproto", "adwaita"};
@@ -71,11 +75,41 @@ final class Theme {
 
     /** A box to put behind a block of text ("fill" or "frame"), else null. */
     Drawable panel() {
-        if (!backing.equals("fill") && !backing.equals("frame")) return null;
+        if (!filled()) return null;
+        return box(true, backing.equals("frame"));
+    }
+
+    /** Whether the text style puts a box behind text. */
+    boolean filled() {
+        return backing.equals("fill") || backing.equals("frame");
+    }
+
+    /** A box with the widget background, a frame, or both; it follows later changes. */
+    GradientDrawable box(boolean filled, boolean framed) {
         GradientDrawable box = new GradientDrawable();
-        box.setColor(fill());
-        if (backing.equals("frame")) box.setStroke(stroke, frame);
+        Runnable paint = () -> {
+            if (filled) box.setColor(fill());
+            if (framed) box.setStroke(stroke, frame);
+        };
+        paint.run();
+        restyle.add(paint);
         return box;
+    }
+
+    /** A line drawn as a thin view: its thickness follows the line width. */
+    void line(android.view.View v) {
+        restyle.add(() -> {
+            android.view.ViewGroup.LayoutParams p = v.getLayoutParams();
+            if (p == null) return;
+            p.height = stroke;
+            v.setLayoutParams(p);
+        });
+    }
+
+    /** Opacity or line width changed: everything registered is drawn again. */
+    void restyled() {
+        stroke = Math.max(1, dp(prefs.getInt("lineWidth", 1)));
+        for (Runnable r : new java.util.ArrayList<>(restyle)) r.run();
     }
 
     /** The shade over a whole app list page, without gaps; 0 when no box is chosen. */
@@ -86,11 +120,8 @@ final class Theme {
 
     /** The box behind a home widget: the text style's fill, a frame, both or neither. */
     Drawable widgetBox() {
-        Drawable panel = panel();
-        if (!prefs.getBoolean("widgetFrames", false)) return panel;
-        GradientDrawable box = panel == null ? new GradientDrawable() : (GradientDrawable) panel;
-        box.setStroke(stroke, frame);
-        return box;
+        if (!prefs.getBoolean("widgetFrames", false)) return panel();
+        return box(filled(), true);
     }
 
     /** A hint with the magnifier in front, drawn from the icon font. */

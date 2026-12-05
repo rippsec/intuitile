@@ -105,6 +105,7 @@ final class SketchWidget {
         View rule = new View(activity);
         rule.setBackgroundColor(theme.frame);
         box.addView(rule, new LinearLayout.LayoutParams(-1, theme.stroke));
+        theme.line(rule);
         box.addView(pad, canvas);
         return box;
     }

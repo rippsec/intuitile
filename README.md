@@ -57,7 +57,8 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   ChatGPT and others) or any app you pick. Tap the line under the box to switch. The page can be turned off.
 - Lists that can be rearranged are dragged by their `≡` handle.
 - Settings sections open as a tree (`├─` options under their section), with *search...* fixed at the top of
-  every settings window. The bar's modules and the gaps change on screen as you set them.
+  every settings window. The bar's modules, the gaps, the line width and the widget background opacity
+  change on screen as you set them.
 - **Colors:** widget background (with its own opacity, real transparency), text, dim text, accent, and the
   solid wallpaper color. A wallpaper picture can also be darkened.
 - A menu longer than the window shows a scrollbar on its right, and settings

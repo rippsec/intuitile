@@ -215,9 +215,7 @@ public final class Main extends Activity {
             barIcons = new LinearLayout(this);
             barIcons.setGravity(Gravity.CENTER_VERTICAL);
             barRow = iconRow(barIcons);
-            GradientDrawable under = new GradientDrawable();
-            under.setStroke(theme.stroke, theme.frame);
-            under.setColor(theme.fill());
+            GradientDrawable under = theme.box(true, true);
             barRow.setBackground(under);
             LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(-1, -2);
             second.leftMargin = second.rightMargin = size.leftMargin;
@@ -231,6 +229,7 @@ public final class Main extends Activity {
         });
         if (fullscreen) hideUnderAndroids();
         pager = new Pager(this);
+        theme.restyle.add(() -> drawDots(pager.page()));
         pager.animate = theme.animations;
         if (!theme.animations) overridePendingTransition(0, 0); // no fade on a rebuild
         personal = new Drawer(false);
@@ -578,10 +577,7 @@ public final class Main extends Activity {
     private Tray newTray(boolean bar) {
         Tray t = new Tray(this, theme);
         if (bar) {
-            GradientDrawable box = new GradientDrawable();
-            box.setStroke(theme.stroke, theme.frame);
-            box.setColor(theme.fill());
-            t.setBackground(box);
+            t.setBackground(theme.box(true, true));
         }
         t.setOnLongClickListener(v -> {
             new SettingsMenu(this).show("bar");
@@ -994,9 +990,12 @@ public final class Main extends Activity {
         divider.setColor(theme.frame);
         divider.setSize(-1, theme.stroke);
         pinned.setDividerDrawable(divider);
-        GradientDrawable box = new GradientDrawable();
-        if (theme.prefs.getBoolean("pinnedFrame", true)) box.setStroke(theme.stroke, theme.frame);
-        if (theme.panel() != null) box.setColor(theme.fill());
+        LinearLayout lines = pinned;
+        theme.restyle.add(() -> {
+            divider.setSize(-1, theme.stroke);
+            lines.setDividerDrawable(divider); // measured again
+        });
+        GradientDrawable box = theme.box(theme.filled(), theme.prefs.getBoolean("pinnedFrame", true));
         ScrollView scroll = new ScrollView(this) {
             @Override protected void onMeasure(int width, int height) {
                 int rows = theme.prefs.getInt("pinnedRows", 6);
@@ -1183,10 +1182,12 @@ public final class Main extends Activity {
         View above = new View(this);
         above.setBackgroundColor(theme.frame);
         page.addView(above, new LinearLayout.LayoutParams(-1, theme.stroke));
+        theme.line(above);
         page.addView(header);
         View rule = new View(this);
         rule.setBackgroundColor(theme.frame);
         page.addView(rule, new LinearLayout.LayoutParams(-1, theme.stroke));
+        theme.line(rule);
 
         // stays put above the list, whatever the order or the scroll position
         TextView notices = row();
@@ -1222,7 +1223,10 @@ public final class Main extends Activity {
         if (theme.prefs.getBoolean("listLines", false)) {
             list.setDivider(new ColorDrawable(theme.frame));
             // one physical pixel at the thinnest setting
-            list.setDividerHeight(theme.prefs.getInt("lineWidth", 1) == 1 ? 1 : theme.stroke);
+            Runnable thick = () -> list.setDividerHeight(
+                    theme.prefs.getInt("lineWidth", 1) == 1 ? 1 : theme.stroke);
+            thick.run();
+            theme.restyle.add(thick);
         } else {
             list.setDivider(null);
         }
@@ -1257,6 +1261,7 @@ public final class Main extends Activity {
             drawer.page = page;
             return page;
         }
+        if (!tiled()) theme.restyle.add(() -> page.setBackgroundColor(theme.scrim()));
         drawer.page = tiled() ? window(page, above) : page;
         return drawer.page;
     }
@@ -1266,11 +1271,10 @@ public final class Main extends Activity {
     }
 
     private void framed(LinearLayout page) {
-        GradientDrawable frame = new GradientDrawable();
-        frame.setStroke(theme.stroke, theme.frame);
-        frame.setColor(theme.fill());
-        page.setBackground(frame);
-        page.setPadding(theme.stroke, theme.stroke, theme.stroke, theme.stroke);
+        page.setBackground(theme.box(true, true));
+        Runnable inside = () -> page.setPadding(theme.stroke, theme.stroke, theme.stroke, theme.stroke);
+        inside.run();
+        theme.restyle.add(inside);
     }
 
     /** A page as a tiled window: a border, with the wallpaper around it. */

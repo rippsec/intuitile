@@ -656,9 +656,9 @@ final class SettingsMenu {
         boolean[] changed = {false};
         w.stepper("width (px)", activity.theme.prefs.getInt("lineWidth", 1), 1, 1, 16, value -> {
             activity.theme.prefs.edit().putInt("lineWidth", value).apply();
-            changed[0] = true;
+            activity.theme.restyled();
         });
-        // the screen is redrawn with the new width once the window closes
+        // the screen follows each tap
         return lasting(w, changed, activity.viaLook ? "look" : activity.viaHomeMenu ? "home" : "main",
                 activity.currentSpace());
     }
@@ -1056,7 +1056,7 @@ final class SettingsMenu {
                 t.prefs.getInt("fillAlpha", t.prefs.getString("backing", "").equals("frame") ? 60 : 78),
                 5, 0, 100, value -> {
                     t.prefs.edit().putInt("fillAlpha", value).apply();
-                    changed[0] = true;
+                    t.restyled();
                 });
         w.item("solid wallpaper  " + Palette.hex(Wallpaper.solid(t)), () -> open(solid()));
         if (t.modified()) {
