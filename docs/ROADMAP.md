@@ -25,11 +25,11 @@ status line in fullscreen mode, backup and restore.
 | Hold a widget: its settings too | Done: clock, status, media, pinned apps. Next: more per widget as they gain options | | |
 | Bottom transparency | Done: Android's own navigation strip stayed visible after a rebuild | | |
 | Status line position | Done: can sit under Android's status bar (with fullscreen off) | | |
-| Animations off by default | Pager snaps instantly; dialog window animations removed; setting to turn on | Swiping must still follow the finger | S |
+| Animations off by default | Done: setting under Look; a finger still drags pages | | |
 | Focus mode | Done: hold an empty spot; only clock and status row until *exit focus*, no screen lock | | |
 | Scrollable pinned box | Done: no limit, 3 to 10 rows shown | | |
 | Clock: seconds, next alarm | Done: both off by default, in the clock's hold panel | | |
-| World clock | `TextClock.setTimeZone`, pick zones from a searchable list | | S |
+| World clock | Done: its own widget with a searchable list of zones | | |
 
 ## Phase 2: window look (bspwm and retro)
 

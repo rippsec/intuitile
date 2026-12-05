@@ -51,6 +51,10 @@ final class SettingsMenu {
                     () -> open(choose("backing", "Text style", Theme.BACKINGS)));
             w.item("lines & frames . >", () -> open(lines()));
             w.item("gaps ........... >", () -> open(gaps()));
+            w.item("animations ..... " + (t.animations ? "On" : "Off"), () -> {
+                t.prefs.edit().putBoolean("animations", !t.animations).apply();
+                apply("main");
+            });
         }
         if (section(w, open, "home screen")) {
             w.item("spaces ......... >", () -> open(spaces()));
@@ -179,6 +183,8 @@ final class SettingsMenu {
                 () -> open(choose("backing", "Text style", Theme.BACKINGS))));
         e.add(new Entry("lines & frames", "look border divider widgets pinned", () -> open(lines())));
         e.add(new Entry("spaces", "home screen workspace page add remove order rename", () -> open(spaces())));
+        e.add(new Entry("animations", "look motion swipe transition", () -> section("look")));
+        e.add(new Entry("world clock", "time zone city cities", () -> open(widgetSettings("world clock"))));
         e.add(new Entry("page dots", "home screen indicator", () -> section("home screen")));
         e.add(new Entry("static bar", "polybar top bar status", () -> section("home screen")));
         e.add(new Entry("gaps", "look padding margin space between top bottom sides", () -> open(gaps())));
@@ -629,7 +635,7 @@ final class SettingsMenu {
     /** Whether the hold panel of this widget offers settings of its own. */
     static boolean hasSettings(String name) {
         return name.equals("clock") || name.equals("status") || name.equals("media")
-                || name.equals("pinned");
+                || name.equals("pinned") || name.equals("world clock");
     }
 
     /** The settings that belong to one widget, reached by holding it. */
@@ -650,6 +656,17 @@ final class SettingsMenu {
                 w.item("indicator order >", () -> open(arrange(here)));
                 if (activity.theme.on("weather")) w.item("weather place >", activity::askPlace);
                 break;
+            case "world clock":
+                for (String zone : WorldClock.zones(activity.theme)) {
+                    w.exact("[x] " + Format.city(zone), () -> {
+                        List<String> zones = WorldClock.zones(activity.theme);
+                        zones.remove(zone);
+                        saveZones(zones);
+                        apply(here);
+                    });
+                }
+                w.item("[+] add a city >", () -> open(addZone()));
+                break;
             case "media":
                 w.item("audio icons .... " + Palette.title(mediaIcons()), () -> {
                     nextMediaIcons();
@@ -667,6 +684,65 @@ final class SettingsMenu {
         }
         w.item("< back", () -> activity.widgetPanel(name));
         return w.show();
+    }
+
+    private void saveZones(List<String> zones) {
+        activity.theme.prefs.edit().putString("zones", String.join("\n", zones)).apply();
+    }
+
+    /** Type part of a city or region; the list is Android's own, no network needed. */
+    private Dialog addZone() {
+        Tui w = new Tui(activity, activity.theme, "Add a city");
+        List<String> zones = new ArrayList<>(), words = new ArrayList<>();
+        for (String zone : java.util.TimeZone.getAvailableIDs()) {
+            // the others are old aliases and offsets
+            if (!zone.equals("UTC") && (zone.indexOf('/') < 0 || zone.startsWith("Etc/")
+                    || zone.startsWith("SystemV/"))) continue;
+            zones.add(zone);
+            words.add(zone.replace('_', ' '));
+        }
+        EditText field = new EditText(activity);
+        field.setTypeface(activity.theme.mono);
+        field.setTextSize(16);
+        field.setTextColor(activity.theme.fg);
+        field.setHintTextColor(activity.theme.dim);
+        field.setHint(activity.theme.searchHint("city or region"));
+        field.setSingleLine(true);
+        field.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        LinearLayout found = new LinearLayout(activity);
+        found.setOrientation(LinearLayout.VERTICAL);
+        Dialog[] shown = new Dialog[1];
+        Runnable list = () -> {
+            found.removeAllViews();
+            String typed = field.getText().toString().trim();
+            if (typed.length() < 2) return;
+            List<Integer> matches = Find.matches(words, typed);
+            for (int i : matches.subList(0, Math.min(20, matches.size()))) {
+                String zone = zones.get(i);
+                TextView row = w.label(words.get(i), activity.theme.fg);
+                row.setBackground(activity.theme.pressable());
+                row.setOnClickListener(v -> {
+                    shown[0].dismiss();
+                    List<String> chosen = WorldClock.zones(activity.theme);
+                    if (!chosen.contains(zone)) chosen.add(zone);
+                    saveZones(chosen);
+                    apply("widget:world clock");
+                });
+                found.addView(row);
+            }
+            if (matches.isEmpty()) found.addView(w.label("nothing found", activity.theme.dim));
+        };
+        field.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void afterTextChanged(Editable s) { list.run(); }
+        });
+        field.post(field::requestFocus);
+        w.view(field);
+        w.view(found);
+        w.item("< back", () -> open(widgetSettings("world clock")));
+        shown[0] = w.show();
+        return shown[0];
     }
 
     private String mediaIcons() {

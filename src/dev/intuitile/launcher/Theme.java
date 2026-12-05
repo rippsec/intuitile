@@ -19,6 +19,8 @@ final class Theme {
     final int bg, fg, dim, line, press;
     /** Frames and divider lines: their own colour (else the theme's) and width. */
     final int frame, stroke;
+    /** Off unless asked for: pages and windows then appear at once. */
+    final boolean animations;
     static final String[] FONTS = {"atkinson", "jetbrains", "terminus", "tinos", "0xproto", "adwaita"};
     static final String[] BACKINGS = {"none", "fill", "frame", "shadow", "glow"};
 
@@ -42,6 +44,7 @@ final class Theme {
         accent = barColours()[0];
         icons = Typeface.createFromAsset(c.getAssets(), "icons.ttf");
         density = c.getResources().getDisplayMetrics().density;
+        animations = prefs.getBoolean("animations", false);
         frame = prefs.getInt("lineColour", line);
         stroke = Math.max(1, dp(prefs.getInt("lineWidth", 1)));
     }

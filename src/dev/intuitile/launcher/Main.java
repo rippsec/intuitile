@@ -204,6 +204,8 @@ public final class Main extends Activity {
         }
         if (fullscreen) hideUnderAndroids();
         pager = new Pager(this);
+        pager.animate = theme.animations;
+        if (!theme.animations) overridePendingTransition(0, 0); // no fade on a rebuild
         personal = new Drawer(false);
         work = new Drawer(true);
         layout = layout(theme);
@@ -422,6 +424,7 @@ public final class Main extends Activity {
         getIntent().putExtra("space", space);
         getIntent().putExtra("settings", reopen);
         recreate();
+        if (!theme.animations) overridePendingTransition(0, 0);
     }
 
     void track(Dialog d) {
@@ -758,6 +761,8 @@ public final class Main extends Activity {
             return gap;
         }
         switch (name) {
+            case "world clock":
+                return WorldClock.build(this, theme);
             case "sketch":
                 return new SketchWidget(this, theme).build();
             case "notices":

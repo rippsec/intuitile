@@ -19,6 +19,8 @@ final class Pager extends ViewGroup {
     private boolean dragging;
     private int page;
     Listener listener;
+    /** Whether pages glide into place; a finger still drags them either way. */
+    boolean animate;
 
     Pager(Context c) {
         super(c);
@@ -45,11 +47,11 @@ final class Pager extends ViewGroup {
         if (scroller.isFinished()) scrollTo(page * w, 0);
     }
 
-    void show(int target, boolean animate) {
+    void show(int target, boolean glide) {
         int next = Math.max(0, Math.min(getChildCount() - 1, target));
         int x = next * getWidth();
         scroller.forceFinished(true);
-        if (animate) {
+        if (glide && animate) {
             scroller.startScroll(getScrollX(), 0, x - getScrollX(), 0, 200);
             postInvalidateOnAnimation();
         } else {

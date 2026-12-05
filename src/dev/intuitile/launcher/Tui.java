@@ -305,6 +305,7 @@ final class Tui {
 
     Dialog show() {
         if (backButton == null) back(() -> {}); // nothing before it: back closes
+        if (!theme.animations) dialog.getWindow().setWindowAnimations(0);
         dialog.show();
         Window w = dialog.getWindow();
         w.setBackgroundDrawable(new ColorDrawable(0));

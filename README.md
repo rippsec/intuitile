@@ -17,6 +17,8 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   move a widget, also into another space, or add with *[+] add*.
 - **Gaps:** top, bottom, sides and between widgets. Widgets *fill* the space from the top gap to the bottom
   gap, so every space lines up, or sit *centred*.
+- **World clock** widget: the time in cities you pick from Android's own list (offline), with the weekday.
+- **Animations** are off by default (under *Look*): pages and windows appear at once.
 - **Static bar** (off by default): a boxed status line as wide as the widgets, over every space.
 - **Android widgets** of installed apps can be placed in blank spaces (*Widgets here*, *Android widget*).
 - **Sketch pad** widget (draw right in the space, with its own eraser button, resize it by holding its buttons, or go full screen. The sketch in a space starts locked: read only, so nothing draws or erases (tap the padlock), and a

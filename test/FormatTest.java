@@ -24,6 +24,8 @@ public class FormatTest {
         check(Format.skyIcon(0), Format.glyph(0xF0599));
         check(Format.skyIcon(63), Format.glyph(0xF0597));
         check(Format.skyIcon(40), Format.glyph(0xF0625));
+        check(Format.city("America/Argentina/Buenos_Aires"), "Buenos Aires");
+        check(Format.city("UTC"), "UTC");
         System.out.println("FormatTest ok");
     }
 }

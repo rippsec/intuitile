@@ -61,4 +61,9 @@ final class Format {
         if (code >= 95) return "storm";
         return "code " + code;
     }
+
+    /** "America/Argentina/Buenos_Aires" is shown as "Buenos Aires". */
+    static String city(String zone) {
+        return zone.substring(zone.lastIndexOf('/') + 1).replace('_', ' ');
+    }
 }

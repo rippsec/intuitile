@@ -12,7 +12,7 @@ import java.util.List;
 final class Layout {
     static final String BLANK = "widgets", SEARCH = "search", APPS = "apps", WORK = "work";
     static final String[] WIDGETS =
-            {"notices", "sliders", "clock", "status", "media", "pinned", "apps button", "work button", "sketch"};
+            {"notices", "sliders", "clock", "status", "media", "pinned", "apps button", "work button", "sketch", "world clock"};
 
     /** A built in widget, or another app's: placed ("android:7") or still to set up. */
     static boolean known(String widget) {
