@@ -77,6 +77,15 @@ final class Tui {
             }
         };
         scroll.addView(rows);
+        // a bar on the left, there for as long as the list has more than fits
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setScrollbarFadingEnabled(false);
+        scroll.setVerticalScrollbarPosition(View.SCROLLBAR_POSITION_LEFT);
+        scroll.setScrollBarSize(theme.dp(4));
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            scroll.setVerticalScrollbarThumbDrawable(new ColorDrawable(theme.fg));
+            scroll.setVerticalScrollbarTrackDrawable(new ColorDrawable(theme.press));
+        }
         // or typing Go in a field leaves a grey wash over the rows
         if (android.os.Build.VERSION.SDK_INT >= 26) scroll.setDefaultFocusHighlightEnabled(false);
         // the rows give up height first, so the back button is always on screen

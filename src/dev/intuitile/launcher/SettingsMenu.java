@@ -300,7 +300,7 @@ final class SettingsMenu {
         w.item("lines & frames >", () -> open(lines()));
         w.item("font >", () -> open(choose("font", "Font", Theme.FONTS)));
         w.item("focus mode", this::focus);
-        w.item("remove this space >", () -> open(confirmRemove(here)));
+        w.primary("remove this space", () -> open(confirmRemove(here)));
         w.item("[ back ]", () -> {});
         return w.show();
     }
