@@ -35,7 +35,7 @@ final class SettingsMenu {
 
     /** What ">" steps through, in order, round and round: window name and title. */
     private static final String[][] STEPS = {
-            {"main", "Settings"}, {"look", "Look"}, {"themes", "Theme"}, {"colours", "Colors"},
+            {"main", "Settings"}, {"look", "Look"}, {"themes", "Theme"}, {"colors", "Colors"},
             {"wallpaper", "Wallpaper"}, {"font", "Font"}, {"backing", "Text style"},
             {"lines", "Lines & frames"}, {"layout", "Layout"}, {"bar", "Bar modules"}, {"gaps", "Gaps"},
             {"spaces", "Spaces"}, {"icons", "App icons"}, {"marks", "Notification marks"},
