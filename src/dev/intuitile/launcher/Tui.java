@@ -32,6 +32,11 @@ final class Tui {
         java.util.List<String> keys();
         String name(String key);
         void move(String key, int by);
+        /** Tapping the name. */
+        default void tap(String key) {}
+        /** Whether rows have an [x]; "remove" then takes one away. */
+        default boolean removable() { return false; }
+        default void remove(String key) {}
     }
 
     private final Theme theme;
@@ -44,8 +49,6 @@ final class Tui {
     /** Stays below the rows, however far they scroll. */
     private final LinearLayout footer;
     private TextView backButton;
-    /** The title bar, which can carry a button. */
-    private final FrameLayout head;
 
     Tui(Context c, Theme theme, String title) {
         context = c;
@@ -63,9 +66,7 @@ final class Tui {
         bar.setBackgroundColor(theme.fg);
         bar.setGravity(Gravity.CENTER);
         bar.setSingleLine(true);
-        head = new FrameLayout(c);
-        head.addView(bar, new FrameLayout.LayoutParams(-1, -2));
-        frame.addView(head, new LinearLayout.LayoutParams(-1, -2));
+        frame.addView(bar, new LinearLayout.LayoutParams(-1, -2));
         // breathing room, so the first row is easy to hit
         frame.addView(new View(c), new LinearLayout.LayoutParams(-1, theme.dp(12)));
 
@@ -103,23 +104,17 @@ final class Tui {
         dialog.setContentView(frame);
     }
 
-    /** A magnifier at the right of the title bar. */
+    /** "search..." as the first row, so the way to search is plain to see. */
     Tui search(Runnable command) {
-        TextView button = label(Format.glyph(983881), theme.bg);
-        button.setTypeface(theme.icons);
-        button.setTextSize(20);
-        // exactly as tall as the title bar, whatever that is
-        button.setMinHeight(0);
-        button.setPadding(0, 0, 0, 0);
-        button.setIncludeFontPadding(false);
-        button.setGravity(Gravity.CENTER);
-        button.setBackground(theme.pressable());
-        button.setContentDescription("Search settings");
-        button.setOnClickListener(v -> {
+        TextView row = label("", theme.dim);
+        row.setText(theme.searchHint("search..."));
+        row.setBackground(theme.pressable());
+        row.setContentDescription("Search settings");
+        row.setOnClickListener(v -> {
             dialog.dismiss();
             command.run();
         });
-        head.addView(button, new FrameLayout.LayoutParams(theme.dp(48), -1, Gravity.RIGHT));
+        rows.addView(row, 0, new LinearLayout.LayoutParams(-1, -2));
         return this;
     }
 
@@ -247,7 +242,22 @@ final class Tui {
             LinearLayout row = new LinearLayout(context);
             TextView name = label(order.name(key), theme.fg);
             name.setSingleLine(true);
+            name.setBackground(theme.pressable());
+            name.setOnClickListener(v -> {
+                order.tap(key);
+                if (dialog.isShowing()) fill(list, order);
+            });
             row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+            if (order.removable()) {
+                TextView x = label("[x]", theme.fg);
+                x.setBackground(theme.pressable());
+                x.setContentDescription("Remove " + order.name(key));
+                x.setOnClickListener(v -> {
+                    order.remove(key);
+                    fill(list, order);
+                });
+                row.addView(x);
+            }
             row.addView(handle(list, row, key, () -> {
                 // the order of the rows is the new order: move each into its place
                 for (int to = 0; to < list.getChildCount(); to++) {

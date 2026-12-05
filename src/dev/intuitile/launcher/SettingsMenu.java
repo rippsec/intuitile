@@ -52,7 +52,6 @@ final class SettingsMenu {
         Theme t = activity.theme;
         Tui w = window("Settings").limit(7);
         String open = t.prefs.getString("section", "");
-        w.item("search settings >", () -> open(search()));
 
         if (section(w, open, "look")) {
             w.item("theme .......... " + shown(t.name()), () -> open(themes()));
@@ -192,10 +191,9 @@ final class SettingsMenu {
         e.add(new Entry("widgets", "add remove sketch notices sliders buttons", () -> open(spaces())));
         e.add(new Entry("apps tiled, work tiled", "app list widget drawer inside space", () -> open(spaces())));
         e.add(new Entry("gaps", "look padding margin space between top bottom sides", () -> open(gaps())));
-        e.add(new Entry("status row", "battery weather lamp indicator order place city", () -> open(widgetSettings("status"))));
+        e.add(new Entry("bar modules", "polybar status battery weather lamp time network ringer notifications order place city", () -> open(barModules())));
         e.add(new Entry("media", "audio icons music buttons", () -> open(widgetSettings("media"))));
         e.add(new Entry("pinned apps", "rows frame lines", () -> open(widgetSettings("pinned"))));
-        e.add(new Entry("focus mode", "privacy hide apps notifications", this::focus));
         e.add(new Entry("clock", "seconds next alarm time date widget", () -> open(widgetSettings("clock"))));
         e.add(new Entry("fullscreen", "home screen status bar line tray", () -> section("status bar & lock")));
         e.add(new Entry("status line", "home screen bar tray below fullscreen", () -> section("status bar & lock")));
@@ -300,7 +298,6 @@ final class SettingsMenu {
         w.item("spaces >", () -> open(spaces()));
         w.item("layout: bar, tiles, gaps >", () -> open(layoutLook()));
         w.item("look: theme, wallpaper, font >", () -> open(look()));
-        w.item("focus mode", this::focus);
         w.primary("remove this space", () -> open(confirmRemove(here)));
         w.item("[ back ]", () -> {});
         return w.show();
@@ -328,12 +325,6 @@ final class SettingsMenu {
             open(activity.viaHomeMenu ? home() : main());
         });
         return w.show();
-    }
-
-    /** Hides apps and notifications until "exit focus" is tapped. */
-    private void focus() {
-        activity.theme.prefs.edit().putBoolean("focus", true).apply();
-        apply(null);
     }
 
     private Layout layout() {
@@ -409,7 +400,7 @@ final class SettingsMenu {
             TextView add = w.label("\u2514\u2500\u2500 [+] add", activity.theme.dim);
             add.setBackground(activity.theme.pressable());
             add.setTag(new String[] {"add", s.name});
-            add.setOnClickListener(v -> go.to("widgets:" + s.name));
+            add.setOnClickListener(v -> go.to("add:" + s.name));
             tree.addView(add);
         }
     }
@@ -461,11 +452,12 @@ final class SettingsMenu {
         w.item("[x] remove", () -> {
             Layout l = layout();
             l.take(widget);
-            save(l, "spaces", activity.currentSpace());
+            save(l, "widgets:" + s.name, activity.currentSpace());
         });
+        String back = "widgets:" + s.name;
         w.item("< back", () -> {
-            if (changed[0]) activity.rebuild("spaces", activity.currentSpace());
-            else open(spaces());
+            if (changed[0]) activity.rebuild(back, activity.currentSpace());
+            else show(back);
         });
         return w.show();
     }
@@ -561,10 +553,54 @@ final class SettingsMenu {
 
     /** Ticking a widget that sits in another space moves it here. */
     private Dialog widgetsOf(String name) {
+        Layout.Space s = layout().find(name);
+        if (s == null || !s.kind.equals(Layout.BLANK)) return spaces();
+        boolean[] changed = {false};
+        String[] next = {null};
+        Tui w = window(name + ": widgets here");
+        if (s.widgets.isEmpty()) w.note("Nothing here yet.");
+        else w.note("Top to bottom. Tap one for its settings, drag \u2261 to move.");
+        w.arrange(new Tui.Order() {
+            @Override public List<String> keys() { return new ArrayList<>(layout().find(name).widgets); }
+            @Override public String name(String key) { return activity.widgets().label(key); }
+            @Override public void move(String key, int by) {
+                Layout l = layout();
+                l.shift(key, by);
+                activity.theme.prefs.edit().putString("layout", l.text()).apply();
+                changed[0] = true;
+            }
+            @Override public void tap(String key) {
+                next[0] = "item:" + key;
+                w.dialog.dismiss();
+            }
+            @Override public boolean removable() { return true; }
+            @Override public void remove(String key) {
+                Layout l = layout();
+                l.take(key);
+                activity.theme.prefs.edit().putString("layout", l.text()).apply();
+                changed[0] = true;
+            }
+        });
+        w.primary("[+] add widgets", () -> next[0] = "add:" + name);
+        w.item("< back", () -> next[0] = activity.viaHomeMenu && name.equals(activity.currentSpace())
+                ? "home" : "spaces");
+        Dialog d = w.show();
+        d.setOnDismissListener(x -> {
+            if (activity.isDestroyed()) return;
+            activity.getWindow().getDecorView().post(() -> {
+                if (changed[0]) activity.rebuild(next[0], name);
+                else if (next[0] != null) show(next[0]);
+            });
+        });
+        return d;
+    }
+
+    /** Everything that can be placed here; ticking one that sits elsewhere moves it. */
+    private Dialog addWidgets(String name) {
         Layout l = layout();
         Layout.Space s = l.find(name);
         if (s == null || !s.kind.equals(Layout.BLANK)) return spaces();
-        Tui w = window(name + ": widgets");
+        Tui w = window(name + ": add widgets");
         for (String widget : Layout.WIDGETS) {
             Layout.Space where = l.where(widget);
             boolean here = where == s;
@@ -572,17 +608,16 @@ final class SettingsMenu {
             w.exact((here ? "[x] " : "[ ] ") + widget + elsewhere, () -> {
                 if (here) l.take(widget);
                 else l.put(widget, name);
-                save(l, "widgets:" + name, name);
+                save(l, "add:" + name, name);
             });
         }
         w.item("[+] android widget >", () -> activity.widgets().choose(name));
         w.item("[+] gap", () -> {
             Layout now = layout();
             now.put(now.newGap(), name);
-            save(now, "widgets:" + name, name);
+            save(now, "add:" + name, name);
         });
-        w.item("< back", () -> open(activity.viaHomeMenu && name.equals(activity.currentSpace())
-                ? home() : spaces()));
+        w.item("< back", () -> open(widgetsOf(name)));
         return w.show();
     }
 
@@ -627,7 +662,8 @@ final class SettingsMenu {
     private Dialog layoutLook() {
         Theme t = activity.theme;
         Tui w = window("Layout");
-        toggle(w, "barLine", "static bar on top", false, "layout");
+        toggle(w, "barLine", "bar on top", true, "layout");
+        w.item("bar modules >", () -> open(barModules()));
         boolean tiled = t.prefs.getString("drawer", "full").equals("tiled");
         w.item((tiled ? "[x] " : "[ ] ") + "tiled app, work & search pages", () -> {
             t.prefs.edit().putString("drawer", tiled ? "full" : "tiled").apply();
@@ -674,12 +710,6 @@ final class SettingsMenu {
             p.edit().putInt("gapBetween", value).apply();
             changed[0] = true;
         });
-        boolean fill = p.getString("align", "fill").equals("fill");
-        w.item("widgets ........ " + (fill ? "Fill" : "Centred"), () -> {
-            changed[0] = false;
-            p.edit().putString("align", fill ? "centre" : "fill").apply();
-            apply("gaps");
-        });
         return lasting(w, changed, "layout", activity.currentSpace());
     }
 
@@ -706,7 +736,7 @@ final class SettingsMenu {
 
     /** Whether the hold panel of this widget offers settings of its own. */
     static boolean hasSettings(String name) {
-        return name.equals("clock") || name.equals("status") || name.equals("media")
+        return name.equals("clock") || name.equals("media")
                 || name.equals("pinned") || name.equals("world clock");
     }
 
@@ -720,13 +750,6 @@ final class SettingsMenu {
                 toggle(w, "clockSeconds", "seconds", false, here);
                 toggle(w, "date", "date", true, here);
                 toggle(w, "nextAlarm", "next alarm", false, here);
-                break;
-            case "status":
-                toggle(w, "battery", "battery", true, here);
-                toggle(w, "weather", "weather", true, here);
-                toggle(w, "lamp", "lamp", true, here);
-                w.item("indicator order >", () -> open(arrange(here)));
-                if (activity.theme.on("weather")) w.item("weather place >", activity::askPlace);
                 break;
             case "world clock":
                 for (String zone : WorldClock.zones(activity.theme)) {
@@ -827,29 +850,29 @@ final class SettingsMenu {
                 .putString("mediaIcons", MEDIA_ICONS[(at + 1) % MEDIA_ICONS.length]).apply();
     }
 
-    private Dialog arrange(String back) {
+    /** The bar's modules: order, and which show. */
+    private Dialog barModules() {
         boolean[] changed = {false};
-        Tui w = window("Indicator order");
-        w.note("Top is the leftmost.");
+        Theme t = activity.theme;
+        Tui w = window("Bar modules");
+        w.note("Tap to show or hide. The first sits on the left, the rest on the right.");
         w.arrange(new Tui.Order() {
-            @Override public List<String> keys() { return new ArrayList<>(indicators().ids()); }
-            @Override public String name(String key) {
-                return key + (activity.theme.on(key) ? "" : " (off)");
-            }
+            @Override public List<String> keys() { return new ArrayList<>(Tray.order(t)); }
+            @Override public String name(String key) { return (Tray.on(t, key) ? "[x] " : "[ ] ") + key; }
             @Override public void move(String key, int by) {
-                Pins order = indicators();
+                Pins order = Pins.order(t.prefs.getString("barOrder", ""), Tray.MODULES);
                 order.move(key, by);
-                activity.theme.prefs.edit().putString("order", order.save()).apply();
+                t.prefs.edit().putString("barOrder", order.save()).apply();
+                changed[0] = true;
+            }
+            @Override public void tap(String key) {
+                t.prefs.edit().putBoolean("bar:" + key, !Tray.on(t, key)).apply();
                 changed[0] = true;
             }
         });
-        return lasting(w, changed, back, activity.currentSpace());
+        if (Tray.on(t, "weather")) w.again("weather place >", activity::askPlace);
+        return lasting(w, changed, "layout", activity.currentSpace());
     }
-
-    private Pins indicators() {
-        return Pins.order(activity.theme.prefs.getString("order", ""), StatusRow.INDICATORS);
-    }
-
 
     private Dialog appIcons() {
         Tui w = window("App icons");
@@ -1151,13 +1174,14 @@ final class SettingsMenu {
             case "layout": open(layoutLook()); break;
             case "look": open(look()); break;
             case "search": open(search()); break;
+            case "add": open(addWidgets(space)); break;
+            case "bar": open(barModules()); break;
             case "item": open(widgetItem(space)); break;
             case "web": open(webSearch()); break;
             case "home": open(home()); break;
             case "font": open(choose("font", "Font", Theme.FONTS)); break;
             case "backing": open(choose("backing", "Text style", Theme.BACKINGS)); break;
             case "icons": open(appIcons()); break;
-            case "arrange": open(arrange("main")); break;
             case "widget": open(widgetSettings(space)); break;
             case "colours": open(colours()); break;
             case "wallpaper": open(wallpaper()); break;

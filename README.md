@@ -15,14 +15,21 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   Widgets are evenly spaced; add **gap** widgets (as many as you like) where you want more room.
 - **Spaces window:** every space and its widgets as one tree. Tap a name to change or remove it, drag `≡` to
   move a widget, also into another space, or add with *[+] add*.
-- **Gaps:** the edges either uniform (one value) or free (top, bottom, sides), and between widgets on its own. Widgets *fill* the space from the top gap to the bottom
+- **Gaps:** the edges either uniform (one value) or free (top, bottom, sides), and between widgets on its own.
+  The tallest widget in a space grows into the room that is left; app list widgets share it evenly.
+- **Widgets here** lists a space's widgets in order: drag `≡` to move, `[x]` to remove, tap for settings.
+  **Add widgets** is its own window.
+- **Notifications** widget: under the heading, the icons of the apps with something unread (scroll sideways
+  if there are many); tap one to open the app. Widgets *fill* the space from the top gap to the bottom
   gap, so every space lines up, or sit *centred*.
 - **Apps tiled / work tiled** widgets: the app lists inside a space, filling it between the gaps; two in one
   space share it evenly. The keyboard opens when you swipe to them (if auto keyboard is on).
 - **World clock** widget: the time in cities you pick from Android's own list (offline), with the weekday.
 - **Animations** are off by default (under *Look*): pages and windows appear at once.
 - Hold an empty spot and choose **Layout** for the static bar, tiled pages and gaps.
-- **Static bar** (off by default): a boxed status line as wide as the widgets, over every space.
+- **Bar** (on by default): like polybar, a boxed line as wide as the widgets on every space, always below
+  Android's status bar and the camera. Hold it to choose and order its modules: time, notifications `*`,
+  ringer, network, weather, lamp and battery. The first sits on the left, the others on the right.
 - **Android widgets** of installed apps can be placed in blank spaces (*Widgets here*, *Android widget*).
 - **Sketch pad** widget (draw right in the space, with its own eraser button, resize it by holding its buttons, or go full screen. The sketch in a space starts locked: read only, so nothing draws or erases (tap the padlock), and a
   notebook keeps named sketches on the phone): pen, lines, boxes, arrows, eraser, undo; saved as you draw, exportable as PNG.
@@ -30,7 +37,7 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   Imports are strictly checked and shown first. Android widgets are set up again with one tap each.
   The weather place, notification list and sketch are not included.
 - **Your own widgets:** see [docs/WIDGETS.md](docs/WIDGETS.md).
-- **Home:** clock, date, battery, weather and lamp (reorderable in settings), media controls and as many pinned apps as you like, in a box that
+- **Home:** clock, date, media controls and as many pinned apps as you like, in a box that
   scrolls (hold it to choose how many rows show).
 - **Weather:** tap "enable weather" to allow approximate location, or long-press to type a city instead.
   Coordinates are rounded (to about 10 km from location) and sent to [Open-Meteo](https://open-meteo.com/)
@@ -43,13 +50,10 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   Startpage or Bing; an address is opened directly), or is shared to an installed AI app (Claude, Gemini,
   ChatGPT and others) or any app you pick. Tap the line under the box to switch. The page can be turned off.
 - A menu longer than the window shows a scrollbar on its right, and settings
-  windows have a search button in their title bar.
+  windows start with a *search...* row.
 - In any menu, Android's Back goes up one level, like the *< Back* button.
 - **Long press on empty home screen space:** wallpaper, lines and frames, or all settings. Settings are grouped
   in sections that open one at a time, and can be searched.
-- **Focus mode** (hold an empty spot): only the clock and the status row remain; app lists, pinned apps,
-  other widgets and notification marks are hidden until you tap *exit focus*. It hides, it does not lock:
-  no screen lock is asked for, and Android's own notifications and recent apps are unaffected.
 - **Double tap** on empty space of the home or search page turns the screen off (Android 9+). It needs the
   launcher's accessibility service, which receives no events and cannot read the screen. Note that some banking
   apps object to any enabled accessibility service.
@@ -58,7 +62,7 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
 - **Lines & frames:** frames around the home widgets and pinned apps, and lines between apps, each optional,
   in their own colour and a width of 1 to 6 px.
 - **Swipe left:** every app, alphabetical, with the keyboard ready (this can be turned off). Type to filter; the keyboard's Go key opens the first match.
-- **App list and search look:** full screen, or a *tiled* window with a border and the wallpaper around it. The **kb**
+- **App list and search look:** full screen, or a *tiled* window with a border and the wallpaper around it. The keyboard
   button above the list chooses whether the keyboard opens by itself.
 - **Long-press:** a text menu to pin, unpin, rename, open app info, force stop (on Android's app page; a
   launcher may not stop apps itself) or uninstall (Android asks to confirm; preinstalled apps can be disabled); pinned apps can also be moved up and down.

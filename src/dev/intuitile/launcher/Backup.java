@@ -27,7 +27,8 @@ final class Backup {
     private static final List<String> FLAGS = Arrays.asList("fullscreen", "sliders", "webPage",
             "widgetFrames", "pinnedFrame", "pinnedLines", "listLines", "doubleTap", "notifications",
             "clock", "date", "battery", "weather", "lamp", "dots", "media", "drawerKeyboard", "statusLine",
-            "sketchLocked", "clockSeconds", "nextAlarm", "barLine", "animations");
+            "sketchLocked", "clockSeconds", "nextAlarm", "barLine", "animations", "bar:time", "bar:notifications", "bar:ringer",
+            "bar:network", "bar:weather", "bar:lamp", "bar:battery");
 
     final List<Entry> entries = new ArrayList<>();
     /** Lines that were not accepted. */
@@ -70,6 +71,7 @@ final class Backup {
             case "saved":
             case "layout": return v.length() <= 8000;
             case "order": return v.length() <= 100;
+            case "barOrder": return v.length() <= 200;
             case "font": return v.matches("atkinson|jetbrains|terminus|tinos|0xproto|adwaita");
             case "backing": return v.matches("none|fill|frame|shadow|glow");
             case "gapMode": return v.matches("uniform|free");

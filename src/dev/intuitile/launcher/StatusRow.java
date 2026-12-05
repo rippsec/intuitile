@@ -62,13 +62,13 @@ final class StatusRow extends LinearLayout {
     static final String[] INDICATORS = {"battery", "weather", "lamp"};
     private Lamp lamp;
 
-    StatusRow(Context c, Theme theme) {
+    StatusRow(Context c, Theme theme, java.util.List<String> show) {
         super(c);
         this.theme = theme;
-        showBattery = theme.on("battery");
-        showWeather = theme.on("weather");
+        showBattery = show.contains("battery");
+        showWeather = show.contains("weather");
         Typeface font = theme.mono;
-        int color = theme.dim;
+        int color = theme.fg;
         setGravity(Gravity.CENTER);
         prefs = c.getSharedPreferences("weather", Context.MODE_PRIVATE);
         Typeface icons = theme.icons;
@@ -88,13 +88,8 @@ final class StatusRow extends LinearLayout {
         battery.setPadding(0, 0, box / 4, 0);
         weather.setPadding(0, 0, box / 4, 0);
         // in the order chosen in settings, with a bar between neighbours
-        for (String name : Pins.order(theme.prefs.getString("order", ""), INDICATORS).ids()) {
-            if (!theme.on(name) || (name.equals("lamp") && !Lamp.available(c))) continue;
-            if (getChildCount() > 0) {
-                TextView separator = label(font, color);
-                separator.setText("|");
-                addView(separator);
-            }
+        for (String name : show) {
+            if (name.equals("lamp") && !Lamp.available(c)) continue;
             if (name.equals("battery")) {
                 addView(batteryIcon);
                 addView(battery);
@@ -121,9 +116,11 @@ final class StatusRow extends LinearLayout {
 
     void start() {
         if (lamp != null) lamp.start();
-        Intent now = getContext().registerReceiver(power, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        listening = true;
-        if (now != null) drawBattery(now);
+        if (showBattery) {
+            Intent now = getContext().registerReceiver(power, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            listening = true;
+            if (now != null) drawBattery(now);
+        }
         drawWeather();
         refresh();
     }
@@ -415,7 +412,7 @@ final class StatusRow extends LinearLayout {
         v.setGravity(Gravity.CENTER);
         float d = getResources().getDisplayMetrics().density;
         v.setPadding((int) (8 * d), 0, (int) (8 * d), 0);
-        v.setMinHeight((int) (40 * d));
+        v.setMinHeight(0); // it sits in the bar
         return v;
     }
 }

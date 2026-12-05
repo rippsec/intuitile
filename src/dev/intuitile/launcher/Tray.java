@@ -14,15 +14,23 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextClock;
 import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
- * The launcher's own status line for fullscreen mode: time on the left; ringer,
- * unread apps, network and battery on the right. The middle stays empty for a
- * camera notch.
+ * The bar: modules chosen and ordered by the user, like polybar. The first sits
+ * on the left, the others on the right. Weather and lamp are the status row's.
  */
 final class Tray extends LinearLayout {
+    static final String[] MODULES =
+            {"time", "notifications", "ringer", "network", "weather", "lamp", "battery"};
+
     private final Theme theme;
-    private final TextView icons, percent;
+    private TextView ringer, network, batteryIcon, percent, star;
+    /** The weather and the lamp, which have their own work to do; may be absent. */
+    final List<StatusRow> rows = new ArrayList<>();
+    StatusRow weather;
     private int battery = -1;
     private boolean plugged, listening;
     private int unread;
@@ -34,27 +42,64 @@ final class Tray extends LinearLayout {
         }
     };
 
+    /** All modules in the saved order; those switched off are included. */
+    static List<String> order(Theme theme) {
+        return Pins.order(theme.prefs.getString("barOrder", ""), MODULES).ids();
+    }
+
+    static boolean on(Theme theme, String module) {
+        return theme.prefs.getBoolean("bar:" + module, true);
+    }
+
     Tray(Context c, Theme theme) {
         super(c);
         this.theme = theme;
         setGravity(Gravity.CENTER_VERTICAL);
-        setPadding(theme.dp(16), 0, theme.dp(16), 0);
+        setPadding(theme.dp(12), 0, theme.dp(12), 0);
+        boolean first = true;
+        for (String module : order(theme)) {
+            if (!on(theme, module)) continue;
+            View v = module(c, module);
+            if (v == null) continue;
+            addView(v);
+            if (first) addView(new View(c), new LayoutParams(0, 1, 1)); // left | right
+            first = false;
+        }
+        if (first) addView(new View(c), new LayoutParams(0, 1, 1));
+    }
 
-        TextClock time = new TextClock(c);
-        time.setFormat24Hour("HH:mm");
-        time.setFormat12Hour("h:mm");
-        style(time);
-        addView(time);
-        addView(new View(c), new LayoutParams(0, 1, 1));
-        icons = new TextView(c);
-        style(icons);
-        icons.setTypeface(theme.icons);
-        icons.setTextSize(16);
-        addView(icons);
-        percent = new TextView(c);
-        style(percent);
-        percent.setPadding(theme.dp(8), 0, 0, 0);
-        addView(percent);
+    private View module(Context c, String module) {
+        switch (module) {
+            case "time":
+                TextClock time = new TextClock(c);
+                time.setFormat24Hour("HH:mm");
+                time.setFormat12Hour("h:mm");
+                return pad(style(time));
+            case "notifications":
+                star = style(new TextView(c));
+                star.setTextColor(Palette.light(theme.bg) ? 0xffc62828 : 0xffff5f5f);
+                star.setTextSize(18);
+                return pad(star);
+            case "ringer":
+                return pad(ringer = icon(c));
+            case "network":
+                return pad(network = icon(c));
+            case "battery":
+                LinearLayout box = new LinearLayout(c);
+                box.setGravity(Gravity.CENTER_VERTICAL);
+                box.addView(batteryIcon = icon(c));
+                box.addView(percent = style(new TextView(c)));
+                return pad(box);
+            case "weather":
+            case "lamp":
+                if (module.equals("lamp") && !Lamp.available(c)) return null;
+                StatusRow row = new StatusRow(c, theme, Collections.singletonList(module));
+                rows.add(row);
+                if (module.equals("weather")) weather = row;
+                return row;
+            default:
+                return null;
+        }
     }
 
     void start() {
@@ -67,11 +112,13 @@ final class Tray extends LinearLayout {
         listening = true;
         if (now != null && Intent.ACTION_BATTERY_CHANGED.equals(now.getAction())) read(now);
         draw();
+        for (StatusRow r : rows) r.start();
     }
 
     void stop() {
         if (listening) getContext().unregisterReceiver(changes);
         listening = false;
+        for (StatusRow r : rows) r.stop();
     }
 
     void unread(int apps) {
@@ -88,32 +135,44 @@ final class Tray extends LinearLayout {
 
     private void draw() {
         Context c = getContext();
-        StringBuilder s = new StringBuilder();
-        int ringer = ((AudioManager) c.getSystemService(Context.AUDIO_SERVICE)).getRingerMode();
-        if (ringer == AudioManager.RINGER_MODE_SILENT) add(s, 984449);
-        if (ringer == AudioManager.RINGER_MODE_VIBRATE) add(s, 984422);
-        if (unread > 0) add(s, 983194);
-        NetworkInfo net = ((ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE))
-                .getActiveNetworkInfo();
-        if (Settings.Global.getInt(c.getContentResolver(), Settings.Global.AIRPLANE_MODE_ON, 0) != 0) {
-            add(s, 983069);
+        if (star != null) star.setText(unread > 0 ? "*" : "");
+        if (ringer != null) {
+            int mode = ((AudioManager) c.getSystemService(Context.AUDIO_SERVICE)).getRingerMode();
+            ringer.setText(mode == AudioManager.RINGER_MODE_SILENT ? Format.glyph(984449)
+                    : mode == AudioManager.RINGER_MODE_VIBRATE ? Format.glyph(984422) : "");
         }
-        if (net == null || !net.isConnected()) add(s, 984490);
-        else add(s, net.getType() == ConnectivityManager.TYPE_WIFI ? 984489 : 984226);
-        if (battery >= 0) s.append("  ").append(Format.batteryIcon(battery, plugged));
-        icons.setText(s);
-        percent.setText(battery < 0 ? "" : battery + "%");
+        if (network != null) {
+            NetworkInfo net = ((ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE))
+                    .getActiveNetworkInfo();
+            boolean plane = Settings.Global.getInt(c.getContentResolver(),
+                    Settings.Global.AIRPLANE_MODE_ON, 0) != 0;
+            network.setText(Format.glyph(plane ? 983069 : net == null || !net.isConnected() ? 984490
+                    : net.getType() == ConnectivityManager.TYPE_WIFI ? 984489 : 984226));
+        }
+        if (batteryIcon != null) {
+            batteryIcon.setText(battery < 0 ? "" : Format.batteryIcon(battery, plugged));
+            percent.setText(battery < 0 ? "" : battery + "%");
+        }
     }
 
-    private static void add(StringBuilder s, int glyph) {
-        if (s.length() > 0) s.append("  ");
-        s.append(Format.glyph(glyph));
+    private TextView icon(Context c) {
+        TextView v = style(new TextView(c));
+        v.setTypeface(theme.icons);
+        v.setTextSize(16);
+        return v;
     }
 
-    private void style(TextView v) {
+    private View pad(View v) {
+        v.setPadding(theme.dp(5), 0, theme.dp(5), 0);
+        return v;
+    }
+
+    private <T extends TextView> T style(T v) {
         v.setTypeface(theme.mono);
         v.setTextSize(14);
         v.setTextColor(theme.fg);
+        v.setGravity(Gravity.CENTER_VERTICAL);
         theme.style(v);
+        return v;
     }
 }

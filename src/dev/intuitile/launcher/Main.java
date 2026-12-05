@@ -48,6 +48,7 @@ import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ScrollView;
@@ -139,7 +140,6 @@ public final class Main extends Activity {
     private SharedPreferences renames;
     private Sort sort;
     private MediaBar media;
-    private StatusRow status;
     private Pager pager;
     private LinearLayout pinned;
     private Sliders sliders;
@@ -161,6 +161,9 @@ public final class Main extends Activity {
     private boolean fullscreen;
     private TextView homeNotices;
     private TextView nextAlarm;
+    /** The icons of apps with something unread, under the notifications heading. */
+    private LinearLayout noticeIcons;
+    private HorizontalScrollView noticeRow;
     private TextView dots;
 
     private final LauncherApps.Callback packages = new LauncherApps.Callback() {
@@ -192,7 +195,7 @@ public final class Main extends Activity {
         LinearLayout root = column();
         tray = null;
         // in fullscreen it replaces Android's status bar; otherwise it can sit below it
-        boolean bar = theme.prefs.getBoolean("barLine", false);
+        boolean bar = theme.prefs.getBoolean("barLine", true);
         if (fullscreen || bar || theme.prefs.getBoolean("statusLine", false)) {
             tray = new Tray(this, theme);
             LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, dp(32));
@@ -206,6 +209,10 @@ public final class Main extends Activity {
                 box.setColor((theme.bg & 0x00ffffff) | 0xc8000000);
                 tray.setBackground(box);
             }
+            tray.setOnLongClickListener(v -> {
+                new SettingsMenu(this).show("bar");
+                return true;
+            });
             root.addView(tray, size);
         }
         if (fullscreen) hideUnderAndroids();
@@ -237,7 +244,7 @@ public final class Main extends Activity {
         dots.setGravity(Gravity.CENTER);
         dots.setPadding(0, dp(8), 0, dp(12));
         // GONE, not INVISIBLE: an unseen row would leave an unshaded strip of wallpaper
-        dots.setVisibility(theme.on("dots") && !focused() ? View.VISIBLE : View.GONE);
+        dots.setVisibility(theme.on("dots") ? View.VISIBLE : View.GONE);
         root.addView(dots);
         below = new View(this);
         root.addView(below, new LinearLayout.LayoutParams(-1, 0));
@@ -247,21 +254,20 @@ public final class Main extends Activity {
             resize(below, insets.getSystemWindowInsetBottom());
             // without our own status line, keep clear of Android's
             v.setPadding(0, fullscreen ? 0 : insets.getSystemWindowInsetTop(), 0, 0);
-            if (tray != null && fullscreen) {
-                int notch = insets.getStableInsetTop();
-                if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
-                    notch = Math.max(notch, insets.getDisplayCutout().getSafeInsetTop());
+            int notch = insets.getStableInsetTop();
+            if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
+                notch = Math.max(notch, insets.getDisplayCutout().getSafeInsetTop());
+            }
+            if (tray != null && theme.prefs.getBoolean("barLine", true)) {
+                // always under Android's status bar and the camera, hidden or not
+                LinearLayout.LayoutParams size = (LinearLayout.LayoutParams) tray.getLayoutParams();
+                int top = (fullscreen ? notch : 0) + theme.gap("gapTop");
+                if (size.topMargin != top) {
+                    size.topMargin = top;
+                    tray.post(tray::requestLayout);
                 }
-                if (!theme.prefs.getBoolean("barLine", false)) {
-                    resize(tray, Math.max(dp(32), notch));
-                } else {
-                    LinearLayout.LayoutParams size = (LinearLayout.LayoutParams) tray.getLayoutParams();
-                    int top = notch + dp(4);
-                    if (size.topMargin != top) {
-                        size.topMargin = top;
-                        tray.post(tray::requestLayout);
-                    }
-                }
+            } else if (tray != null && fullscreen) {
+                resize(tray, Math.max(dp(32), notch));
             }
             return insets;
         });
@@ -294,7 +300,6 @@ public final class Main extends Activity {
         if (theme.on("notifications")) widgets.add("notices");
         if (theme.prefs.getBoolean("sliders", false)) widgets.add("sliders");
         if (theme.on("clock") || theme.on("date")) widgets.add("clock");
-        if (theme.on("battery") || theme.on("weather") || theme.on("lamp")) widgets.add("status");
         if (theme.on("media")) widgets.add("media");
         widgets.add("pinned");
         return Layout.starting(theme.prefs.getBoolean("webPage", true), widgets);
@@ -305,17 +310,12 @@ public final class Main extends Activity {
         tiles.clear();
         homeNotices = null;
         nextAlarm = null;
+        noticeIcons = null;
         sliders = null;
-        status = null;
         media = null;
         pinned = null;
         preview = null;
         homeView = null;
-        if (focused()) {
-            homeView = focusPage();
-            pager.addView(homeView);
-            return;
-        }
         View firstBlank = null;
         for (Layout.Space s : layout.spaces) {
             if (s.kind.equals(Layout.WORK)) continue; // added once work apps are known
@@ -327,37 +327,6 @@ public final class Main extends Activity {
             if (firstBlank == null && s.kind.equals(Layout.BLANK)) firstBlank = page;
         }
         if (homeView == null) homeView = firstBlank;
-    }
-
-    private boolean focused() {
-        return theme.prefs.getBoolean("focus", false);
-    }
-
-    /**
-     * Focus mode: the only page there is. Time, status and the way out; no apps,
-     * no notifications, no other widgets, and no menus that lead to them.
-     */
-    private View focusPage() {
-        LinearLayout page = column();
-        page.setPadding(theme.gap("gapSides"), theme.gap("gapTop"),
-                theme.gap("gapSides"), theme.gap("gapBottom"));
-        page.setGravity(Gravity.CENTER);
-        page.addView(widget("clock"), new LinearLayout.LayoutParams(-1, -2));
-        View line = widget("status");
-        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-1, -2);
-        gap.topMargin = theme.gap("gapBetween");
-        page.addView(line, gap);
-        TextView exit = button("[ exit focus ]");
-        exit.setOnClickListener(v -> {
-            theme.prefs.edit().putBoolean("focus", false).apply();
-            rebuild(null, null);
-        });
-        LinearLayout.LayoutParams far = new LinearLayout.LayoutParams(-1, -2);
-        far.topMargin = dp(96);
-        page.addView(exit, far);
-        doubleTapLocks(page);
-        page.setTag(new Layout.Space(Layout.BLANK, "focus"));
-        return page;
     }
 
     private Layout.Space space(int page) {
@@ -395,7 +364,9 @@ public final class Main extends Activity {
         Runnable again = this::paintWindow;
         decor.setOnSystemUiVisibilityChangeListener(flags -> {
             boolean shown = (flags & View.SYSTEM_UI_FLAG_FULLSCREEN) == 0;
-            if (tray != null) tray.setVisibility(shown ? View.INVISIBLE : View.VISIBLE);
+            if (tray != null && !theme.prefs.getBoolean("barLine", true)) {
+                tray.setVisibility(shown ? View.INVISIBLE : View.VISIBLE);
+            }
             decor.removeCallbacks(again);
             if (shown) decor.postDelayed(again, 4000);
         });
@@ -447,7 +418,7 @@ public final class Main extends Activity {
     }
 
     void askPlace() {
-        if (status != null) status.askCity();
+        if (tray != null && tray.weather != null) tray.weather.askCity();
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
@@ -498,8 +469,9 @@ public final class Main extends Activity {
 
     @Override public void onRequestPermissionsResult(int request, String[] names, int[] results) {
         // empty results mean the prompt was interrupted, not answered
-        if (status != null && request == StatusRow.LOCATION_REQUEST && results.length > 0) {
-            status.onLocationAnswer(results[0] == PackageManager.PERMISSION_GRANTED);
+        if (tray != null && tray.weather != null && request == StatusRow.LOCATION_REQUEST
+                && results.length > 0) {
+            tray.weather.onLocationAnswer(results[0] == PackageManager.PERMISSION_GRANTED);
         }
     }
 
@@ -513,7 +485,6 @@ public final class Main extends Activity {
         super.onStart();
         stay = false;
         drawAlarm();
-        if (status != null) status.start();
         if (sliders != null) sliders.start();
         widgets.start();
         if (preview != null) {
@@ -532,7 +503,6 @@ public final class Main extends Activity {
 
     @Override protected void onStop() {
         super.onStop();
-        if (status != null) status.stop();
         if (sliders != null) sliders.stop();
         widgets.stop();
         if (tray != null) tray.stop();
@@ -563,7 +533,7 @@ public final class Main extends Activity {
 
         // "fill": from the top gap to the bottom gap on every space, the last
         // widget stretching; "centre": the column sits in the middle
-        boolean centred = theme.prefs.getString("align", "fill").equals("centre") && listIn(space) == null;
+        boolean centred = false;
         if (centred) page.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1));
         for (String name : space.widgets) {
             View box = holdable(space.name, name);
@@ -577,7 +547,7 @@ public final class Main extends Activity {
             page.addView(hint, centred ? 1 : 0);
         }
 
-        if (listIn(space) != null) return page;
+        if (hasList(space)) return page;
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
@@ -591,17 +561,28 @@ public final class Main extends Activity {
         for (int i = 0; i < page.getChildCount(); i++) {
             if (page.getChildAt(i) instanceof HoldBox) boxes.add((HoldBox) page.getChildAt(i));
         }
-        boolean fill = !theme.prefs.getString("align", "fill").equals("centre");
         boolean lists = false;
         for (HoldBox b : boxes) lists |= isList((String) b.getTag());
+        // without lists, the tallest widget grows into the room that is left
+        HoldBox tallest = null;
+        int most = -1;
+        int width = getResources().getDisplayMetrics().widthPixels - 2 * theme.gap("gapSides");
+        for (HoldBox b : boxes) {
+            if (((String) b.getTag()).startsWith("gap:")) continue;
+            b.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            if (b.getMeasuredHeight() > most) {
+                most = b.getMeasuredHeight();
+                tallest = b;
+            }
+        }
         for (int i = 0; i < boxes.size(); i++) {
             HoldBox box = boxes.get(i);
             LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) box.getLayoutParams();
             p.topMargin = i == 0 ? 0 : theme.gap("gapBetween");
             String tag = (String) box.getTag();
             // app lists split the room evenly; otherwise the last widget takes it
-            boolean stretched = isList(tag)
-                    || !lists && fill && i == boxes.size() - 1 && !tag.startsWith("gap:");
+            boolean stretched = isList(tag) || !lists && box == tallest;
             p.weight = stretched ? 1 : 0;
             box.setLayoutParams(p);
             View view = box.getChildAt(0);
@@ -790,9 +771,35 @@ public final class Main extends Activity {
             case "sketch":
                 return new SketchWidget(this, theme).build();
             case "notices":
-                homeNotices = button("");
+                LinearLayout notices = new LinearLayout(this);
+                notices.setOrientation(LinearLayout.VERTICAL);
+                notices.setGravity(Gravity.CENTER_HORIZONTAL);
+                notices.setBackground(theme.widgetBox());
+                homeNotices = text("", 15, theme.fg);
+                homeNotices.setGravity(Gravity.CENTER);
+                homeNotices.setMinHeight(dp(48));
+                homeNotices.setBackground(theme.pressable());
                 homeNotices.setOnClickListener(v -> showNotices());
-                return homeNotices;
+                notices.addView(homeNotices, new LinearLayout.LayoutParams(-1, -2));
+                noticeIcons = new LinearLayout(this);
+                noticeIcons.setGravity(Gravity.CENTER_VERTICAL);
+                noticeRow = new HorizontalScrollView(this) {
+                    // while there is more to scroll, sideways is for the icons, not for spaces
+                    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+                        if (e.getActionMasked() == MotionEvent.ACTION_DOWN
+                                && (canScrollHorizontally(1) || canScrollHorizontally(-1))) {
+                            getParent().requestDisallowInterceptTouchEvent(true);
+                        }
+                        return super.dispatchTouchEvent(e);
+                    }
+                };
+                noticeRow.setScrollbarFadingEnabled(false);
+                noticeRow.addView(noticeIcons);
+                noticeRow.setVisibility(View.GONE);
+                LinearLayout.LayoutParams row = new LinearLayout.LayoutParams(-2, -2);
+                row.bottomMargin = dp(6);
+                notices.addView(noticeRow, row);
+                return notices;
             case "sliders":
                 sliders = new Sliders(this, theme);
                 sliders.setBackground(theme.widgetBox());
@@ -817,10 +824,6 @@ public final class Main extends Activity {
                 time.setContentDescription("Open the clock app");
                 time.setOnClickListener(v -> openClock());
                 return time;
-            case "status":
-                status = new StatusRow(this, theme);
-                status.setBackground(theme.widgetBox());
-                return status;
             case "media":
                 media = new MediaBar(this, theme);
                 media.setBackground(theme.widgetBox());
@@ -1061,7 +1064,8 @@ public final class Main extends Activity {
         fold.setOnClickListener(v -> foldAll(!prefs.getBoolean("allFolded", false)));
         drawer.fold = fold;
         header.addView(fold, new LinearLayout.LayoutParams(dp(40), -1));
-        TextView keys = text("kb", 16, theme.fg);
+        TextView keys = text("", 24, theme.fg);
+        keys.setTypeface(theme.icons);
         keys.setGravity(Gravity.CENTER);
         keys.setBackground(theme.pressable());
         drawer.keys = keys;
@@ -1073,7 +1077,7 @@ public final class Main extends Activity {
             if (on) openKeyboard(drawer.search);
             else hideKeyboard();
         });
-        header.addView(keys, new LinearLayout.LayoutParams(dp(36), -1));
+        header.addView(keys, new LinearLayout.LayoutParams(dp(44), -1));
         TextView gear = text(Format.glyph(0xF0493), 22, theme.fg);
         gear.setTypeface(theme.icons);
         gear.setGravity(Gravity.CENTER);
@@ -1131,7 +1135,13 @@ public final class Main extends Activity {
             list.setDivider(null);
         }
         list.setSelector(theme.pressable());
-        list.setVerticalScrollBarEnabled(false);
+        list.setVerticalScrollBarEnabled(true);
+        list.setScrollbarFadingEnabled(false);
+        list.setVerticalScrollbarPosition(View.SCROLLBAR_POSITION_RIGHT);
+        if (Build.VERSION.SDK_INT >= 29) {
+            list.setVerticalScrollbarThumbDrawable(new ColorDrawable(theme.fg));
+            list.setVerticalScrollbarTrackDrawable(new ColorDrawable(theme.press));
+        }
         list.setOnItemClickListener((AdapterView<?> p, View v, int i, long id) -> {
             Row r = shown.get(i);
             if (r.app != null) launch(r.app);
@@ -1185,8 +1195,8 @@ public final class Main extends Activity {
     private void drawKeys(Drawer drawer) {
         if (drawer.keys == null) return;
         boolean on = theme.prefs.getBoolean("drawerKeyboard", true);
+        drawer.keys.setText(Format.glyph(on ? 0xF030C : 0xF0310));
         drawer.keys.setTextColor(on ? theme.fg : theme.dim);
-        drawer.keys.getPaint().setStrikeThruText(!on);
         drawer.keys.setContentDescription(on ? "Keyboard opens by itself" : "Keyboard stays closed");
         drawer.keys.invalidate();
     }
@@ -1200,6 +1210,7 @@ public final class Main extends Activity {
     private final Runnable showIcons = () -> {
         for (Drawer d : drawers()) if (d.adapter != null) d.adapter.notifyDataSetChanged();
         if (pins != null) drawPins();
+        drawNoticeIcons();
     };
 
     /** Several icons arriving together redraw the lists once. */
@@ -1223,7 +1234,6 @@ public final class Main extends Activity {
     /** The work page exists only while there are work apps. */
     /** The work page exists only while there are work apps. */
     private void syncWorkPage() {
-        if (focused()) return;
         boolean wanted = false;
         for (App a : apps) wanted |= a.work;
         int index = 0;
@@ -1413,11 +1423,32 @@ public final class Main extends Activity {
     private void remark() {
         refilter();
         if (pins != null) drawPins();
-        if (tray != null) tray.unread(focused() ? 0 : unread(null).size());
+        if (tray != null) tray.unread(unread(null).size());
         if (homeNotices != null) {
             boolean any = !unread(null).isEmpty();
             drawHeading(homeNotices, any, any ? "Notifications *" : "No Notifications");
         }
+        drawNoticeIcons();
+    }
+
+    /** One icon per app with something unread; tapping it opens the app. */
+    private void drawNoticeIcons() {
+        if (noticeIcons == null) return;
+        noticeIcons.removeAllViews();
+        List<App> waiting = unread(null);
+        for (App a : waiting) {
+            TextView icon = text("", 18, theme.fg);
+            Drawable d = appIcons.get(a.id, a.component, a.user, a.label);
+            if (d != null) icon.setCompoundDrawables(d, null, null, null);
+            else icon.setText(a.label.isEmpty() ? "?" : a.label.substring(0, 1).toUpperCase(Locale.getDefault()));
+            icon.setGravity(Gravity.CENTER);
+            icon.setPadding(dp(10), dp(6), dp(10), dp(6));
+            icon.setBackground(theme.pressable());
+            icon.setContentDescription("Open " + a.label);
+            icon.setOnClickListener(v -> launch(a));
+            noticeIcons.addView(icon);
+        }
+        noticeRow.setVisibility(waiting.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     private void refilter() {
@@ -1438,6 +1469,11 @@ public final class Main extends Activity {
     }
 
     /** The first app list widget in a space, if any. */
+    private static boolean hasList(Layout.Space space) {
+        for (String w : space.widgets) if (isList(w)) return true;
+        return false;
+    }
+
     private Drawer listIn(Layout.Space space) {
         for (Drawer d : tiles) if (space.widgets.contains(d.widget)) return d;
         return null;
@@ -1772,7 +1808,7 @@ public final class Main extends Activity {
         // a tiled app list has wallpaper around it, as a blank space does
         boolean plain = kind.equals(Layout.BLANK) || tiled();
         dots.setBackgroundColor(plain ? 0 : theme.scrim());
-        if (tray != null && !theme.prefs.getBoolean("barLine", false)) {
+        if (tray != null && !theme.prefs.getBoolean("barLine", true)) {
             tray.setBackgroundColor(plain ? 0 : theme.scrim());
         }
         below.setBackgroundColor(plain ? 0 : theme.scrim());
