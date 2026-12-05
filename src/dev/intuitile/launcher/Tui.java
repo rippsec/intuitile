@@ -39,7 +39,7 @@ final class Tui {
     private final LinearLayout rows;
     private final ScrollView scroll;
     private int visible;
-    private boolean bottom, full;
+    private boolean bottom;
     /** Stays below the rows, however far they scroll. */
     private final LinearLayout footer;
     private TextView backButton;
@@ -68,10 +68,6 @@ final class Tui {
         rows.setOrientation(LinearLayout.VERTICAL);
         scroll = new ScrollView(c) {
             @Override protected void onMeasure(int width, int height) {
-                if (full) {
-                    super.onMeasure(width, height);
-                    return;
-                }
                 // never more than nine rows at once: the rest scroll
                 int most = (visible > 0 ? visible : 9) * theme.dp(46);
                 int room = MeasureSpec.getMode(height) == MeasureSpec.UNSPECIFIED
@@ -288,14 +284,6 @@ final class Tui {
         return this;
     }
 
-    /** Fills the screen: for lists that are read and scrolled, not popups. */
-    Tui full() {
-        full = true;
-        LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) scroll.getLayoutParams();
-        p.height = 0; // takes all the room, so "back" sits at the bottom
-        return this;
-    }
-
     /** At most this many rows at once; the rest scroll. */
     Tui limit(int count) {
         visible = count;
@@ -331,7 +319,6 @@ final class Tui {
         w.setBackgroundDrawable(new ColorDrawable(0));
         WindowManager.LayoutParams p = w.getAttributes();
         p.width = Math.round(context.getResources().getDisplayMetrics().widthPixels * 0.84f);
-        if (full) p.width = p.height = WindowManager.LayoutParams.MATCH_PARENT;
         if (bottom) {
             p.gravity = Gravity.BOTTOM;
             p.y = theme.dp(24);

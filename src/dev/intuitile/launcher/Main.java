@@ -1002,7 +1002,7 @@ public final class Main extends Activity {
         search.setHint(theme.searchHint(drawer.work ? "Work" : "All Apps"));
         search.setBackground(null);
         search.setSingleLine(true);
-        search.setPadding(dp(24), dp(18), dp(24), dp(14));
+        search.setPadding(dp(16), dp(18), 0, dp(14));
         search.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
@@ -1021,8 +1021,8 @@ public final class Main extends Activity {
         TextView sortButton = text("", 16, theme.fg);
         drawer.sortButton = sortButton;
         sortButton.setGravity(Gravity.CENTER);
-        sortButton.setMinWidth(dp(64));
-        sortButton.setPadding(dp(8), 0, dp(8), 0);
+        sortButton.setMinWidth(dp(48));
+        sortButton.setPadding(dp(4), 0, dp(4), 0);
         sortButton.setBackground(theme.pressable());
         sortButton.setContentDescription("Sort apps");
         sortButton.setOnClickListener(v -> chooseSort());
@@ -1036,7 +1036,7 @@ public final class Main extends Activity {
         fold.setBackground(theme.pressable());
         fold.setOnClickListener(v -> foldAll(!prefs.getBoolean("allFolded", false)));
         drawer.fold = fold;
-        header.addView(fold, new LinearLayout.LayoutParams(dp(48), -1));
+        header.addView(fold, new LinearLayout.LayoutParams(dp(40), -1));
         TextView keys = text("kb", 16, theme.fg);
         keys.setGravity(Gravity.CENTER);
         keys.setBackground(theme.pressable());
@@ -1050,7 +1050,7 @@ public final class Main extends Activity {
             if (on) openKeyboard(drawer.search);
             else hideKeyboard();
         });
-        header.addView(keys, new LinearLayout.LayoutParams(dp(44), -1));
+        header.addView(keys, new LinearLayout.LayoutParams(dp(36), -1));
         TextView gear = text(Format.glyph(0xF0493), 22, theme.fg);
         gear.setTypeface(theme.icons);
         gear.setGravity(Gravity.CENTER);
@@ -1060,7 +1060,7 @@ public final class Main extends Activity {
             hideKeyboard();
             new SettingsMenu(this).show("main");
         });
-        header.addView(gear, new LinearLayout.LayoutParams(dp(52), -1));
+        header.addView(gear, new LinearLayout.LayoutParams(dp(44), -1));
         View above = new View(this);
         above.setBackgroundColor(theme.frame);
         page.addView(above, new LinearLayout.LayoutParams(-1, theme.stroke));
@@ -1137,12 +1137,12 @@ public final class Main extends Activity {
     View window(LinearLayout page, View topLine) {
         if (topLine != null) topLine.setVisibility(View.GONE);
         GradientDrawable frame = new GradientDrawable();
-        frame.setStroke(theme.stroke + dp(1), theme.frame);
+        frame.setStroke(theme.stroke, theme.frame);
         frame.setColor(theme.scrim() != 0 ? theme.scrim() : (theme.bg & 0x00ffffff) | 0xc8000000);
         page.setBackground(frame);
-        page.setPadding(dp(2), dp(2), dp(2), dp(2));
+        page.setPadding(theme.stroke, theme.stroke, theme.stroke, theme.stroke);
         FrameLayout around = new FrameLayout(this);
-        int side = theme.gap("gapSides") / 2;
+        int side = theme.gap("gapSides"); // as wide as the widgets and the bar
         around.setPadding(side, theme.gap("gapTop"), side, theme.gap("gapBottom"));
         around.addView(page);
         return around;
