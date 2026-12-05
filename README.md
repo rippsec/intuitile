@@ -40,7 +40,8 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
 - **Swipe right:** search the web. What you type opens in your default browser (DuckDuckGo, Google, Brave,
   Startpage or Bing; an address is opened directly), or is shared to an installed AI app (Claude, Gemini,
   ChatGPT and others) or any app you pick. Tap the line under the box to switch. The page can be turned off.
-- A menu longer than the window shows a scrollbar on its left.
+- A menu longer than the window shows a scrollbar on its right, and settings
+  windows have a search button in their title bar.
 - In any menu, Android's Back goes up one level, like the *< Back* button.
 - **Long press on empty home screen space:** wallpaper, lines and frames, or all settings. Settings are grouped
   in sections that open one at a time, and can be searched.

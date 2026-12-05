@@ -14,6 +14,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -43,6 +44,8 @@ final class Tui {
     /** Stays below the rows, however far they scroll. */
     private final LinearLayout footer;
     private TextView backButton;
+    /** The title bar, which can carry a button. */
+    private final FrameLayout head;
 
     Tui(Context c, Theme theme, String title) {
         context = c;
@@ -60,7 +63,9 @@ final class Tui {
         bar.setBackgroundColor(theme.fg);
         bar.setGravity(Gravity.CENTER);
         bar.setSingleLine(true);
-        frame.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        head = new FrameLayout(c);
+        head.addView(bar, new FrameLayout.LayoutParams(-1, -2));
+        frame.addView(head, new LinearLayout.LayoutParams(-1, -2));
         // breathing room, so the first row is easy to hit
         frame.addView(new View(c), new LinearLayout.LayoutParams(-1, theme.dp(12)));
 
@@ -77,10 +82,10 @@ final class Tui {
             }
         };
         scroll.addView(rows);
-        // a bar on the left, there for as long as the list has more than fits
+        // a bar on the right, there for as long as the list has more than fits
         scroll.setVerticalScrollBarEnabled(true);
         scroll.setScrollbarFadingEnabled(false);
-        scroll.setVerticalScrollbarPosition(View.SCROLLBAR_POSITION_LEFT);
+        scroll.setVerticalScrollbarPosition(View.SCROLLBAR_POSITION_RIGHT);
         scroll.setScrollBarSize(theme.dp(4));
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             scroll.setVerticalScrollbarThumbDrawable(new ColorDrawable(theme.fg));
@@ -96,6 +101,26 @@ final class Tui {
         footer.setPadding(0, theme.dp(8), 0, 0);
         frame.addView(footer, new LinearLayout.LayoutParams(-1, -2));
         dialog.setContentView(frame);
+    }
+
+    /** A magnifier at the right of the title bar. */
+    Tui search(Runnable command) {
+        TextView button = label(Format.glyph(983881), theme.bg);
+        button.setTypeface(theme.icons);
+        button.setTextSize(20);
+        // exactly as tall as the title bar, whatever that is
+        button.setMinHeight(0);
+        button.setPadding(0, 0, 0, 0);
+        button.setIncludeFontPadding(false);
+        button.setGravity(Gravity.CENTER);
+        button.setBackground(theme.pressable());
+        button.setContentDescription("Search settings");
+        button.setOnClickListener(v -> {
+            dialog.dismiss();
+            command.run();
+        });
+        head.addView(button, new FrameLayout.LayoutParams(theme.dp(48), -1, Gravity.RIGHT));
+        return this;
     }
 
     /** A row that runs a command and closes the window. */

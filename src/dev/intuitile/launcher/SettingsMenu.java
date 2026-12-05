@@ -30,6 +30,18 @@ final class SettingsMenu {
     }
 
     /** Sections that open one at a time, seven rows on screen. */
+    /** Set by the magnifier, so that a window saving on close reopens the search. */
+    private boolean wantSearch;
+
+    /** A settings window: the title bar carries a search button. */
+    private Tui window(String title) {
+        wantSearch = false;
+        return new Tui(activity, activity.theme, title).search(() -> {
+            wantSearch = true;
+            open(search());
+        });
+    }
+
     private void up() {
         open(activity.viaHomeMenu ? home() : main());
     }
@@ -37,7 +49,7 @@ final class SettingsMenu {
     Dialog main() {
         activity.viaHomeMenu = false;
         Theme t = activity.theme;
-        Tui w = new Tui(activity, t, "Settings").limit(7);
+        Tui w = window("Settings").limit(7);
         String open = t.prefs.getString("section", "");
         w.item("search settings >", () -> open(search()));
 
@@ -145,7 +157,7 @@ final class SettingsMenu {
             else settings++;
             layout |= e.key.equals("layout");
         }
-        Tui w = new Tui(activity, activity.theme, "Import settings?");
+        Tui w = window("Import settings?");
         w.note("This replaces your current settings:\n" + settings + " settings, " + renames
                 + " renamed apps,\n" + (layout ? "a layout of spaces" : "no layout") + ", "
                 + (picture ? "a wallpaper" : "no wallpaper")
@@ -186,7 +198,10 @@ final class SettingsMenu {
         e.add(new Entry("animations", "look motion swipe transition", () -> section("look")));
         e.add(new Entry("world clock", "time zone city cities", () -> open(widgetSettings("world clock"))));
         e.add(new Entry("page dots", "home screen indicator", () -> section("home screen")));
-        e.add(new Entry("static bar", "polybar top bar status", () -> section("home screen")));
+        e.add(new Entry("static bar", "polybar top bar status layout", () -> open(layoutLook())));
+        e.add(new Entry("tiled apps, work & search", "lists drawer window full layout", () -> open(layoutLook())));
+        e.add(new Entry("add apps, work or search page", "new space drawer list tiled", () -> open(newSpace())));
+        e.add(new Entry("widgets", "add remove sketch notices sliders buttons", () -> open(spaces())));
         e.add(new Entry("gaps", "look padding margin space between top bottom sides", () -> open(gaps())));
         e.add(new Entry("status row", "battery weather lamp indicator order place city", () -> open(widgetSettings("status"))));
         e.add(new Entry("media", "audio icons music buttons", () -> open(widgetSettings("media"))));
@@ -197,7 +212,6 @@ final class SettingsMenu {
         e.add(new Entry("status line", "home screen bar tray below fullscreen", () -> section("home screen")));
         e.add(new Entry("double tap lock", "home screen turn off", () -> section("home screen")));
         e.add(new Entry("auto keyboard", "apps drawer search typing", () -> section("apps")));
-        e.add(new Entry("lists & search", "apps drawer tiled window fullscreen", () -> section("apps")));
         e.add(new Entry("app icons", "apps original mono symbols", () -> open(appIcons())));
         e.add(new Entry("notification marks", "apps badge counter asterisk", () -> open(marks())));
         e.add(new Entry("search with", "web engine google duckduckgo assistant ai", () -> open(webSearch())));
@@ -290,7 +304,7 @@ final class SettingsMenu {
     Dialog home() {
         String here = activity.currentSpace();
         activity.viaHomeMenu = true;
-        Tui w = new Tui(activity, activity.theme, here);
+        Tui w = window(here);
         w.item("all settings >", () -> open(main()));
         w.item("widgets here >", () -> open(widgetsOf(here)));
         w.item("spaces >", () -> open(spaces()));
@@ -325,7 +339,7 @@ final class SettingsMenu {
 
     /** Every space and its widgets in one tree: tap to change, drag "=" to move. */
     private Dialog spaces() {
-        Tui w = new Tui(activity, activity.theme, "Spaces");
+        Tui w = window("Spaces");
         LinearLayout tree = new LinearLayout(activity);
         tree.setOrientation(LinearLayout.VERTICAL);
         boolean[] changed = {false};
@@ -343,8 +357,11 @@ final class SettingsMenu {
         d.setOnDismissListener(x -> {
             if (activity.isDestroyed()) return;
             activity.getWindow().getDecorView().post(() -> {
-                if (changed[0]) activity.rebuild(next[0], activity.currentSpace());
-                else if (next[0] != null) show(next[0]);
+                if (changed[0]) {
+                    activity.rebuild(wantSearch ? "search" : next[0], activity.currentSpace());
+                } else if (next[0] != null) {
+                    show(next[0]);
+                }
             });
         });
         return d;
@@ -419,7 +436,7 @@ final class SettingsMenu {
         Layout.Space s = layout().where(widget);
         if (s == null) return spaces();
         boolean[] changed = {false};
-        Tui w = new Tui(activity, activity.theme, activity.widgets().label(widget));
+        Tui w = window(activity.widgets().label(widget));
         if (hasSettings(widget)) w.item("settings >", () -> open(widgetSettings(widget)));
         if (widget.startsWith("android:")) {
             int id = Integer.parseInt(widget.substring(8));
@@ -444,7 +461,7 @@ final class SettingsMenu {
 
     private Dialog arrangeSpaces() {
         boolean[] changed = {false};
-        Tui w = new Tui(activity, activity.theme, "Order of spaces").limit(8);
+        Tui w = window("Order of spaces").limit(8);
         w.note("Top is the leftmost.");
         w.arrange(new Tui.Order() {
             @Override public List<String> keys() {
@@ -465,14 +482,16 @@ final class SettingsMenu {
 
     private Dialog newSpace() {
         Layout l = layout();
-        Tui w = new Tui(activity, activity.theme, "New space");
+        Tui w = window("New space");
         w.item("[+] blank, for widgets", () -> {
             Layout.Space made = l.add(Layout.BLANK);
             save(l, "widgets:" + made.name, made.name);
         });
         for (String kind : new String[] {Layout.SEARCH, Layout.APPS, Layout.WORK}) {
             if (!l.has(kind)) {
-                w.item("[+] " + kind, () -> {
+                String what = kind.equals(Layout.SEARCH) ? "web search page"
+                        : kind.equals(Layout.APPS) ? "app list page" : "work app list page";
+                w.item("[+] " + what, () -> {
                     Layout.Space made = l.add(kind);
                     save(l, "spaces", made.name);
                 });
@@ -486,7 +505,7 @@ final class SettingsMenu {
         Layout l = layout();
         Layout.Space s = l.find(name);
         if (s == null) return spaces();
-        Tui w = new Tui(activity, activity.theme, name);
+        Tui w = window(name);
         if (s.kind.equals(Layout.BLANK)) w.item("add widgets >", () -> open(widgetsOf(name)));
         w.item("rename >", () -> open(rename(name)));
         if (!name.equals(l.home())) {
@@ -501,7 +520,7 @@ final class SettingsMenu {
     }
 
     private Dialog confirmRemove(String name) {
-        Tui w = new Tui(activity, activity.theme, "Remove " + name + "?");
+        Tui w = window("Remove " + name + "?");
         w.note("Its widgets can be added again elsewhere.");
         w.item("yes, remove it", () -> {
             Layout l = layout();
@@ -513,7 +532,7 @@ final class SettingsMenu {
     }
 
     private Dialog rename(String old) {
-        Tui w = new Tui(activity, activity.theme, "Rename " + old);
+        Tui w = window("Rename " + old);
         w.input(old, "name", name -> {
             Layout l = layout();
             String refusal = l.refusal(old, name);
@@ -534,7 +553,7 @@ final class SettingsMenu {
         Layout l = layout();
         Layout.Space s = l.find(name);
         if (s == null || !s.kind.equals(Layout.BLANK)) return spaces();
-        Tui w = new Tui(activity, activity.theme, name + ": widgets");
+        Tui w = window(name + ": widgets");
         for (String widget : Layout.WIDGETS) {
             Layout.Space where = l.where(widget);
             boolean here = where == s;
@@ -568,7 +587,9 @@ final class SettingsMenu {
             if (activity.isDestroyed()) return;
             // after the row's own command, which runs right after dismissing
             activity.getWindow().getDecorView().post(() -> {
-                if (changed[0]) activity.rebuild(done[0] ? back : null, space);
+                if (changed[0]) {
+                    activity.rebuild(wantSearch ? "search" : done[0] ? back : null, space);
+                }
                 else if (done[0] && back != null) show(back);
             });
         });
@@ -576,7 +597,7 @@ final class SettingsMenu {
     }
 
     private Dialog lines() {
-        Tui w = new Tui(activity, activity.theme, "Lines & frames");
+        Tui w = window("Lines & frames");
         toggle(w, "widgetFrames", "frames around widgets", false, "lines");
         toggle(w, "pinnedFrame", "frame around pinned apps", true, "lines");
         toggle(w, "pinnedLines", "lines between pinned apps", true, "lines");
@@ -608,7 +629,7 @@ final class SettingsMenu {
 
     private Dialog gaps() {
         boolean[] changed = {false};
-        Tui w = new Tui(activity, activity.theme, "Gaps");
+        Tui w = window("Gaps");
         String[][] all = {{"gapTop", "top"}, {"gapBottom", "bottom"}, {"gapSides", "sides"},
                 {"gapBetween", "between"}};
         for (String[] gap : all) {
@@ -627,7 +648,7 @@ final class SettingsMenu {
     }
 
     private Dialog webSearch() {
-        Tui w = new Tui(activity, activity.theme, "Search with").limit(8);
+        Tui w = window("Search with").limit(8);
         String current = activity.theme.prefs.getString("engine", Web.ENGINES[0]);
         for (Map.Entry<String, String> target : Targets.all(activity).entrySet()) {
             w.exact((target.getKey().equals(current) ? "(*) " : "( ) ") + target.getValue(), () -> {
@@ -656,7 +677,7 @@ final class SettingsMenu {
     /** The settings that belong to one widget, reached by holding it. */
     private Dialog widgetSettings(String name) {
         String here = "widget:" + name;
-        Tui w = new Tui(activity, activity.theme, Palette.title(name));
+        Tui w = window(Palette.title(name));
         switch (name) {
             case "clock":
                 toggle(w, "clock", "time", true, here);
@@ -707,7 +728,7 @@ final class SettingsMenu {
 
     /** Type part of a city or region; the list is Android's own, no network needed. */
     private Dialog addZone() {
-        Tui w = new Tui(activity, activity.theme, "Add a city");
+        Tui w = window("Add a city");
         List<String> zones = new ArrayList<>(), words = new ArrayList<>();
         for (String zone : java.util.TimeZone.getAvailableIDs()) {
             // the others are old aliases and offsets
@@ -772,7 +793,7 @@ final class SettingsMenu {
 
     private Dialog arrange(String back) {
         boolean[] changed = {false};
-        Tui w = new Tui(activity, activity.theme, "Indicator order");
+        Tui w = window("Indicator order");
         w.note("Top is the leftmost.");
         w.arrange(new Tui.Order() {
             @Override public List<String> keys() { return new ArrayList<>(indicators().ids()); }
@@ -795,7 +816,7 @@ final class SettingsMenu {
 
 
     private Dialog appIcons() {
-        Tui w = new Tui(activity, activity.theme, "App icons");
+        Tui w = window("App icons");
         String current = activity.theme.prefs.getString("icons", AppIcons.STYLES[0]);
         for (String style : AppIcons.STYLES) {
             w.item((style.equals(current) ? "(*) " : "( ) ") + style, () -> {
@@ -809,7 +830,7 @@ final class SettingsMenu {
 
     /** One of a few named options, saved under "key". */
     private Dialog choose(String key, String title, String[] options) {
-        Tui w = new Tui(activity, activity.theme, title);
+        Tui w = window(title);
         String current = activity.theme.prefs.getString(key, options[0]);
         for (String option : options) {
             w.item((option.equals(current) ? "(*) " : "( ) ") + option, () -> {
@@ -823,7 +844,7 @@ final class SettingsMenu {
     }
 
     private Dialog marks() {
-        Tui w = new Tui(activity, activity.theme, "Notification marks");
+        Tui w = window("Notification marks");
         String current = activity.theme.prefs.getString("marks", Marks.STYLES[0]);
         for (String style : Marks.STYLES) {
             String sample = style.equals("off") ? "Off"
@@ -848,7 +869,7 @@ final class SettingsMenu {
     }
 
     private Dialog themes() {
-        Tui w = new Tui(activity, activity.theme, "Theme");
+        Tui w = window("Theme");
         Saved own = saved();
         List<String> names = new ArrayList<>(own.names());
         names.addAll(Arrays.asList(Palette.NAMES));
@@ -873,7 +894,7 @@ final class SettingsMenu {
     }
 
     private Dialog keep(String next) {
-        Tui w = new Tui(activity, activity.theme, "Save your colours?");
+        Tui w = window("Save your colours?");
         w.note("You changed colours and have not saved them.");
         w.item("save them first >", () -> open(saveAs(saved().nextName(), next)));
         w.item("discard and switch", () -> use(next));
@@ -883,7 +904,7 @@ final class SettingsMenu {
 
     /** Saves the colours on screen; then switches to "next", or stays on the new theme. */
     private Dialog saveAs(String suggestion, String next) {
-        Tui w = new Tui(activity, activity.theme, "Save theme");
+        Tui w = window("Save theme");
         w.input(suggestion, "name", name -> {
             Saved own = saved();
             String refusal = own.refusal(name);
@@ -904,7 +925,7 @@ final class SettingsMenu {
     }
 
     private Dialog delete() {
-        Tui w = new Tui(activity, activity.theme, "Delete a saved theme");
+        Tui w = window("Delete a saved theme");
         for (String name : saved().names()) {
             w.exact("[x] " + name, () -> open(confirmDelete(name)));
         }
@@ -913,7 +934,7 @@ final class SettingsMenu {
     }
 
     private Dialog confirmDelete(String name) {
-        Tui w = new Tui(activity, activity.theme, "Delete " + name + "?");
+        Tui w = window("Delete " + name + "?");
         w.item("yes, delete it", () -> {
             Saved own = saved();
             boolean current = name.equals(activity.theme.name());
@@ -934,7 +955,7 @@ final class SettingsMenu {
     }
 
     private Dialog colours() {
-        Tui w = new Tui(activity, activity.theme, "Colours");
+        Tui w = window("Colours");
         for (int i = 0; i < Palette.ROLES.length; i++) {
             int role = i;
             String value = Palette.hex(activity.theme.colour(role));
@@ -950,7 +971,7 @@ final class SettingsMenu {
     }
 
     private Dialog pick(int role) {
-        Tui w = new Tui(activity, activity.theme, Palette.title(Palette.ROLES[role]));
+        Tui w = window(Palette.title(Palette.ROLES[role]));
         Picker picker = new Picker(activity, activity.theme, role);
         w.view(picker);
         w.primary("use this colour", () -> {
@@ -962,7 +983,7 @@ final class SettingsMenu {
     }
 
     private Dialog lineColour() {
-        Tui w = new Tui(activity, activity.theme, "Line colour");
+        Tui w = window("Line colour");
         Picker picker = new Picker(activity, activity.theme, 3, activity.theme.frame);
         w.view(picker);
         if (activity.theme.prefs.contains("lineColour")) {
@@ -980,7 +1001,7 @@ final class SettingsMenu {
     }
 
     private Dialog wallpaper() {
-        Tui w = new Tui(activity, activity.theme, "Wallpaper");
+        Tui w = window("Wallpaper");
         w.item("choose a picture...", () -> {
             Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
@@ -1025,7 +1046,7 @@ final class SettingsMenu {
     }
 
     private Dialog replaceColours() {
-        Tui w = new Tui(activity, activity.theme, "Replace your colours?");
+        Tui w = window("Replace your colours?");
         w.note("You have changed colours that are not saved.");
         w.item("save them first >", () -> open(saveAs(saved().nextName(), null)));
         w.item("replace them", this::fromPicture);
@@ -1062,7 +1083,7 @@ final class SettingsMenu {
     }
 
     private Dialog solid() {
-        Tui w = new Tui(activity, activity.theme, "Solid colour");
+        Tui w = window("Solid colour");
         Picker picker = new Picker(activity, activity.theme, 0, Wallpaper.solid(activity.theme));
         w.view(picker);
         w.primary("use this colour", () -> {
@@ -1092,6 +1113,7 @@ final class SettingsMenu {
             case "lines": open(lines()); break;
             case "gaps": open(gaps()); break;
             case "layout": open(layoutLook()); break;
+            case "search": open(search()); break;
             case "item": open(widgetItem(space)); break;
             case "web": open(webSearch()); break;
             case "home": open(home()); break;
