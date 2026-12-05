@@ -117,11 +117,15 @@ public final class Main extends Activity {
         TextView keys;
         ListView list;
         BaseAdapter adapter;
+        /** Set when this list is a widget in a space: its name there. */
+        String widget;
         Drawer(boolean work) { this.work = work; }
     }
 
     private final List<App> apps = new ArrayList<>();
     private Drawer personal, work;
+    /** App lists placed in spaces as widgets. */
+    private final List<Drawer> tiles = new ArrayList<>();
     private LauncherApps launcher;
     private UserManager users;
     private String marks;
@@ -142,6 +146,8 @@ public final class Main extends Activity {
     Layout layout;
     /** Whether the settings window in use was reached from the home screen menu. */
     boolean viaHomeMenu;
+    /** Whether it was reached from the Look window. */
+    boolean viaLook;
     private Widgets widgets;
     SketchView preview;
     /** Set while one of our own screens (or a widget's setup) covers the launcher. */
@@ -215,8 +221,11 @@ public final class Main extends Activity {
         pager.listener = page -> {
             drawDots(page);
             Layout.Space space = space(page);
-            if (page == home() || space.kind.equals(Layout.BLANK)) resetDrawers();
-            else if (space.kind.equals(Layout.SEARCH)) openKeyboard(web);
+            if (page == home() || space.kind.equals(Layout.BLANK)) {
+                resetDrawers();
+                Drawer list = listIn(space);
+                if (list != null && theme.prefs.getBoolean("drawerKeyboard", true)) openKeyboard(list.search);
+            } else if (space.kind.equals(Layout.SEARCH)) openKeyboard(web);
             else if (theme.prefs.getBoolean("drawerKeyboard", true)) {
                 openKeyboard((space.kind.equals(Layout.APPS) ? personal : work).search);
             } else {
@@ -293,6 +302,7 @@ public final class Main extends Activity {
 
     private void buildPages() {
         web = null;
+        tiles.clear();
         homeNotices = null;
         nextAlarm = null;
         sliders = null;
@@ -553,7 +563,7 @@ public final class Main extends Activity {
 
         // "fill": from the top gap to the bottom gap on every space, the last
         // widget stretching; "centre": the column sits in the middle
-        boolean centred = theme.prefs.getString("align", "fill").equals("centre");
+        boolean centred = theme.prefs.getString("align", "fill").equals("centre") && listIn(space) == null;
         if (centred) page.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1));
         for (String name : space.widgets) {
             View box = holdable(space.name, name);
@@ -567,6 +577,7 @@ public final class Main extends Activity {
             page.addView(hint, centred ? 1 : 0);
         }
 
+        if (listIn(space) != null) return page;
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
@@ -581,11 +592,16 @@ public final class Main extends Activity {
             if (page.getChildAt(i) instanceof HoldBox) boxes.add((HoldBox) page.getChildAt(i));
         }
         boolean fill = !theme.prefs.getString("align", "fill").equals("centre");
+        boolean lists = false;
+        for (HoldBox b : boxes) lists |= isList((String) b.getTag());
         for (int i = 0; i < boxes.size(); i++) {
             HoldBox box = boxes.get(i);
             LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) box.getLayoutParams();
             p.topMargin = i == 0 ? 0 : theme.gap("gapBetween");
-            boolean stretched = fill && i == boxes.size() - 1 && !((String) box.getTag()).startsWith("gap:");
+            String tag = (String) box.getTag();
+            // app lists split the room evenly; otherwise the last widget takes it
+            boolean stretched = isList(tag)
+                    || !lists && fill && i == boxes.size() - 1 && !tag.startsWith("gap:");
             p.weight = stretched ? 1 : 0;
             box.setLayoutParams(p);
             View view = box.getChildAt(0);
@@ -614,7 +630,7 @@ public final class Main extends Activity {
         box[0] = new HoldBox(this, new HoldBox.Hold() {
             @Override public boolean wanted(float y) {
                 // pinned apps have their own menu; an unlocked sketch is for drawing
-                if (name.equals("pinned")) return false;
+                if (name.equals("pinned") || isList(name)) return false;
                 return !name.equals("sketch") || theme.prefs.getBoolean("sketchLocked", true)
                         || y < dp(80);
             }
@@ -632,7 +648,7 @@ public final class Main extends Activity {
     }
 
     private static boolean sizedByHeight(String name) {
-        return name.equals("sketch") || name.startsWith("gap:") || name.startsWith("android:");
+        return name.equals("sketch") || name.startsWith("gap:") || name.startsWith("android:") || isList(name);
     }
 
     private float factor(String name) {
@@ -717,8 +733,10 @@ public final class Main extends Activity {
         Layout.Space space = layout.where(name);
         if (space == null) return;
         Tui w = new Tui(this, theme, widgets.label(name));
-        w.again("[+] bigger", () -> step(box, name, 1));
-        w.again("[-] smaller", () -> step(box, name, -1));
+        if (!isList(name)) { // lists always fill their space
+            w.again("[+] bigger", () -> step(box, name, 1));
+            w.again("[-] smaller", () -> step(box, name, -1));
+        }
         w.again("[^] move up", () -> shiftOnScreen(box, name, -1));
         w.again("[v] move down", () -> shiftOnScreen(box, name, 1));
         if (SettingsMenu.hasSettings(name)) {
@@ -761,6 +779,12 @@ public final class Main extends Activity {
             return gap;
         }
         switch (name) {
+            case "apps tiled":
+            case "work tiled":
+                Drawer tile = new Drawer(name.equals("work tiled"));
+                tile.widget = name;
+                tiles.add(tile);
+                return drawerPage(tile);
             case "world clock":
                 return WorldClock.build(this, theme);
             case "sketch":
@@ -1045,8 +1069,7 @@ public final class Main extends Activity {
         keys.setOnClickListener(v -> {
             boolean on = !theme.prefs.getBoolean("drawerKeyboard", true);
             theme.prefs.edit().putBoolean("drawerKeyboard", on).apply();
-            drawKeys(personal);
-            drawKeys(work);
+            for (Drawer d : drawers()) drawKeys(d);
             if (on) openKeyboard(drawer.search);
             else hideKeyboard();
         });
@@ -1115,7 +1138,7 @@ public final class Main extends Activity {
             else if (r.section != null) toggle(r.section);
         });
         list.setOnItemLongClickListener((p, v, i, id) -> {
-            if (shown.get(i).app != null) appMenu(shown.get(i).app, false);
+            if (shown.get(i).app != null) appMenu(shown.get(i).app, false, drawer);
             return true;
         });
         list.setOnScrollListener(new AbsListView.OnScrollListener() {
@@ -1125,6 +1148,13 @@ public final class Main extends Activity {
             @Override public void onScroll(AbsListView v, int a, int b, int c) {}
         });
         page.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
+        if (drawer.widget != null) {
+            // a widget sits inside the space's own gaps: only the frame
+            above.setVisibility(View.GONE);
+            framed(page);
+            drawer.page = page;
+            return page;
+        }
         drawer.page = tiled() ? window(page, above) : page;
         return drawer.page;
     }
@@ -1133,14 +1163,18 @@ public final class Main extends Activity {
         return theme.prefs.getString("drawer", "full").equals("tiled");
     }
 
-    /** A page as a tiled window: a border, with the wallpaper around it. */
-    View window(LinearLayout page, View topLine) {
-        if (topLine != null) topLine.setVisibility(View.GONE);
+    private void framed(LinearLayout page) {
         GradientDrawable frame = new GradientDrawable();
         frame.setStroke(theme.stroke, theme.frame);
         frame.setColor(theme.scrim() != 0 ? theme.scrim() : (theme.bg & 0x00ffffff) | 0xc8000000);
         page.setBackground(frame);
         page.setPadding(theme.stroke, theme.stroke, theme.stroke, theme.stroke);
+    }
+
+    /** A page as a tiled window: a border, with the wallpaper around it. */
+    View window(LinearLayout page, View topLine) {
+        if (topLine != null) topLine.setVisibility(View.GONE);
+        framed(page);
         FrameLayout around = new FrameLayout(this);
         int side = theme.gap("gapSides"); // as wide as the widgets and the bar
         around.setPadding(side, theme.gap("gapTop"), side, theme.gap("gapBottom"));
@@ -1164,8 +1198,7 @@ public final class Main extends Activity {
     }
 
     private final Runnable showIcons = () -> {
-        if (personal.adapter != null) personal.adapter.notifyDataSetChanged();
-        if (work.adapter != null) work.adapter.notifyDataSetChanged();
+        for (Drawer d : drawers()) if (d.adapter != null) d.adapter.notifyDataSetChanged();
         if (pins != null) drawPins();
     };
 
@@ -1388,8 +1421,26 @@ public final class Main extends Activity {
     }
 
     private void refilter() {
-        filter(personal);
-        filter(work);
+        for (Drawer d : drawers()) filter(d);
+    }
+
+    /** Every app list: the two pages and any placed as widgets. */
+    private List<Drawer> drawers() {
+        List<Drawer> all = new ArrayList<>();
+        all.add(personal);
+        all.add(work);
+        all.addAll(tiles);
+        return all;
+    }
+
+    static boolean isList(String widget) {
+        return widget.equals("apps tiled") || widget.equals("work tiled");
+    }
+
+    /** The first app list widget in a space, if any. */
+    private Drawer listIn(Layout.Space space) {
+        for (Drawer d : tiles) if (space.widgets.contains(d.widget)) return d;
+        return null;
     }
 
     /**
@@ -1456,8 +1507,7 @@ public final class Main extends Activity {
         prefs.edit().putBoolean(key, !prefs.getBoolean(key, false)).apply();
         refilter();
         if (section.equals("notifications")) {
-            personal.list.setSelection(0);
-            if (work.list != null) work.list.setSelection(0);
+            for (Drawer d : drawers()) if (d.list != null) d.list.setSelection(0);
         }
     }
 
@@ -1524,7 +1574,7 @@ public final class Main extends Activity {
             menu.item((s == sort ? "(*) " : "( ) ") + s.title, () -> {
                 sort = s;
                 prefs.edit().putString("sort", sort.name()).apply();
-                for (Drawer d : new Drawer[] {personal, work}) {
+                for (Drawer d : drawers()) {
                     if (d.sortButton == null) continue;
                     d.sortButton.setText(sort.tag + " \u2195");
                     d.list.setSelection(0);
@@ -1537,9 +1587,18 @@ public final class Main extends Activity {
 
     /** The long-press menu of an app, on the home screen or in the list. */
     private void appMenu(App app, boolean onHome) {
+        appMenu(app, onHome, null);
+    }
+
+    private void appMenu(App app, boolean onHome, Drawer from) {
         if (pins == null) return;
         hideKeyboard();
         Tui menu = new Tui(this, theme, app.label);
+        // an app list widget fills its space: its own panel is reached from here
+        if (from != null && from.widget != null && from.page.getParent() instanceof HoldBox) {
+            HoldBox box = (HoldBox) from.page.getParent();
+            menu.item("[=] this widget >", () -> widgetMenu(box, from.widget));
+        }
         if (onHome && pins.ids().size() > 1) menu.item("[^] reorder pinned", this::arrangePins);
         if (onHome && pinned != null && pinned.getParent().getParent() instanceof HoldBox) {
             HoldBox box = (HoldBox) pinned.getParent().getParent();
@@ -1683,7 +1742,7 @@ public final class Main extends Activity {
             web.setText("");
             web.clearFocus();
         }
-        for (Drawer d : new Drawer[] {personal, work}) {
+        for (Drawer d : drawers()) {
             if (d.search == null) continue;
             d.search.setText(""); // also re-sorts, so "most used" is current
             d.search.clearFocus();
@@ -1695,7 +1754,8 @@ public final class Main extends Activity {
     void openKeyboard(EditText field) {
         field.post(() -> {
             // the swipe may already have gone back by now
-            if (pager.page() == home() && space(home()).kind.equals(Layout.BLANK)) return;
+            Layout.Space on = space(pager.page());
+            if (on.kind.equals(Layout.BLANK) && listIn(on) == null) return;
             field.requestFocus();
             ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
                     .showSoftInput(field, InputMethodManager.SHOW_IMPLICIT);

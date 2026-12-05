@@ -72,6 +72,7 @@ final class Backup {
             case "order": return v.length() <= 100;
             case "font": return v.matches("atkinson|jetbrains|terminus|tinos|0xproto|adwaita");
             case "backing": return v.matches("none|fill|frame|shadow|glow");
+            case "gapMode": return v.matches("uniform|free");
             case "align": return v.matches("fill|centre");
             case "drawer": return v.matches("full|tiled");
             case "icons": return v.matches("off|original|mono|symbols");

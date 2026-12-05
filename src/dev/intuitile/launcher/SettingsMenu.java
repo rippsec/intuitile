@@ -43,11 +43,12 @@ final class SettingsMenu {
     }
 
     private void up() {
-        open(activity.viaHomeMenu ? home() : main());
+        open(activity.viaLook ? look() : activity.viaHomeMenu ? home() : main());
     }
 
     Dialog main() {
         activity.viaHomeMenu = false;
+        activity.viaLook = false;
         Theme t = activity.theme;
         Tui w = window("Settings").limit(7);
         String open = t.prefs.getString("section", "");
@@ -62,27 +63,19 @@ final class SettingsMenu {
             w.item("text style ..... " + Palette.title(t.prefs.getString("backing", Theme.BACKINGS[0])),
                     () -> open(choose("backing", "Text style", Theme.BACKINGS)));
             w.item("lines & frames . >", () -> open(lines()));
-            w.item("gaps ........... >", () -> open(gaps()));
             w.item("animations ..... " + (t.animations ? "On" : "Off"), () -> {
                 t.prefs.edit().putBoolean("animations", !t.animations).apply();
                 apply("main");
             });
         }
-        if (section(w, open, "home screen")) {
-            w.item("spaces ......... >", () -> open(spaces()));
-            boolean dots = t.on("dots");
-            w.item("page dots ...... " + (dots ? "On" : "Off"), () -> {
-                t.prefs.edit().putBoolean("dots", !dots).apply();
-                apply("main");
-            });
+        if (section(w, open, "layout")) {
+            w.item("spaces & widgets >", () -> open(spaces()));
+            w.item("bar, tiles, gaps >", () -> open(layoutLook()));
+        }
+        if (section(w, open, "status bar & lock")) {
             boolean full = t.prefs.getBoolean("fullscreen", false);
             w.item("fullscreen ..... " + (full ? "On" : "Off"), () -> {
                 t.prefs.edit().putBoolean("fullscreen", !full).apply();
-                apply("main");
-            });
-            boolean tap = t.prefs.getBoolean("doubleTap", true);
-            w.item("double tap lock  " + (tap ? "On" : "Off"), () -> {
-                t.prefs.edit().putBoolean("doubleTap", !tap).apply();
                 apply("main");
             });
             if (!full) {
@@ -92,9 +85,9 @@ final class SettingsMenu {
                     apply("main");
                 });
             }
-            boolean bar = t.prefs.getBoolean("barLine", false);
-            w.item("static bar ..... " + (bar ? "On" : "Off"), () -> {
-                t.prefs.edit().putBoolean("barLine", !bar).apply();
+            boolean tap = t.prefs.getBoolean("doubleTap", true);
+            w.item("double tap lock  " + (tap ? "On" : "Off"), () -> {
+                t.prefs.edit().putBoolean("doubleTap", !tap).apply();
                 apply("main");
             });
         }
@@ -102,11 +95,6 @@ final class SettingsMenu {
             boolean keyboard = t.prefs.getBoolean("drawerKeyboard", true);
             w.item("auto keyboard .. " + (keyboard ? "On" : "Off"), () -> {
                 t.prefs.edit().putBoolean("drawerKeyboard", !keyboard).apply();
-                apply("main");
-            });
-            boolean tiled = t.prefs.getString("drawer", "full").equals("tiled");
-            w.item("lists & search . " + (tiled ? "Tiled" : "Full"), () -> {
-                t.prefs.edit().putString("drawer", tiled ? "full" : "tiled").apply();
                 apply("main");
             });
             String appIcons = t.prefs.getString("icons", AppIcons.STYLES[0]);
@@ -197,20 +185,21 @@ final class SettingsMenu {
         e.add(new Entry("spaces", "home screen workspace page add remove order rename", () -> open(spaces())));
         e.add(new Entry("animations", "look motion swipe transition", () -> section("look")));
         e.add(new Entry("world clock", "time zone city cities", () -> open(widgetSettings("world clock"))));
-        e.add(new Entry("page dots", "home screen indicator", () -> section("home screen")));
+        e.add(new Entry("page dots", "layout indicator", () -> open(layoutLook())));
         e.add(new Entry("static bar", "polybar top bar status layout", () -> open(layoutLook())));
         e.add(new Entry("tiled apps, work & search", "lists drawer window full layout", () -> open(layoutLook())));
         e.add(new Entry("add apps, work or search page", "new space drawer list tiled", () -> open(newSpace())));
         e.add(new Entry("widgets", "add remove sketch notices sliders buttons", () -> open(spaces())));
+        e.add(new Entry("apps tiled, work tiled", "app list widget drawer inside space", () -> open(spaces())));
         e.add(new Entry("gaps", "look padding margin space between top bottom sides", () -> open(gaps())));
         e.add(new Entry("status row", "battery weather lamp indicator order place city", () -> open(widgetSettings("status"))));
         e.add(new Entry("media", "audio icons music buttons", () -> open(widgetSettings("media"))));
         e.add(new Entry("pinned apps", "rows frame lines", () -> open(widgetSettings("pinned"))));
         e.add(new Entry("focus mode", "privacy hide apps notifications", this::focus));
         e.add(new Entry("clock", "seconds next alarm time date widget", () -> open(widgetSettings("clock"))));
-        e.add(new Entry("fullscreen", "home screen status bar line tray", () -> section("home screen")));
-        e.add(new Entry("status line", "home screen bar tray below fullscreen", () -> section("home screen")));
-        e.add(new Entry("double tap lock", "home screen turn off", () -> section("home screen")));
+        e.add(new Entry("fullscreen", "home screen status bar line tray", () -> section("status bar & lock")));
+        e.add(new Entry("status line", "home screen bar tray below fullscreen", () -> section("status bar & lock")));
+        e.add(new Entry("double tap lock", "home screen turn off", () -> section("status bar & lock")));
         e.add(new Entry("auto keyboard", "apps drawer search typing", () -> section("apps")));
         e.add(new Entry("app icons", "apps original mono symbols", () -> open(appIcons())));
         e.add(new Entry("notification marks", "apps badge counter asterisk", () -> open(marks())));
@@ -304,18 +293,40 @@ final class SettingsMenu {
     Dialog home() {
         String here = activity.currentSpace();
         activity.viaHomeMenu = true;
+        activity.viaLook = false;
         Tui w = window(here);
         w.item("all settings >", () -> open(main()));
         w.item("widgets here >", () -> open(widgetsOf(here)));
         w.item("spaces >", () -> open(spaces()));
-        w.item("new space >", () -> open(newSpace()));
         w.item("layout: bar, tiles, gaps >", () -> open(layoutLook()));
-        w.item("wallpaper >", () -> open(wallpaper()));
-        w.item("lines & frames >", () -> open(lines()));
-        w.item("font >", () -> open(choose("font", "Font", Theme.FONTS)));
+        w.item("look: theme, wallpaper, font >", () -> open(look()));
         w.item("focus mode", this::focus);
         w.primary("remove this space", () -> open(confirmRemove(here)));
         w.item("[ back ]", () -> {});
+        return w.show();
+    }
+
+    /** Colours, pictures and type, in one place. */
+    private Dialog look() {
+        Theme t = activity.theme;
+        activity.viaLook = true;
+        Tui w = window("Look");
+        w.item("theme .......... " + shown(t.name()), () -> open(themes()));
+        w.item("colours ........ >", () -> open(colours()));
+        w.item("wallpaper ...... >", () -> open(wallpaper()));
+        w.item("font ........... " + Palette.title(t.prefs.getString("font", Theme.FONTS[0])),
+                () -> open(choose("font", "Font", Theme.FONTS)));
+        w.item("text style ..... " + Palette.title(t.prefs.getString("backing", Theme.BACKINGS[0])),
+                () -> open(choose("backing", "Text style", Theme.BACKINGS)));
+        w.item("lines & frames . >", () -> open(lines()));
+        w.item("animations ..... " + (t.animations ? "On" : "Off"), () -> {
+            t.prefs.edit().putBoolean("animations", !t.animations).apply();
+            apply("look");
+        });
+        w.item("< back", () -> {
+            activity.viaLook = false;
+            open(activity.viaHomeMenu ? home() : main());
+        });
         return w.show();
     }
 
@@ -615,36 +626,61 @@ final class SettingsMenu {
     /** The look of the screens themselves: the static bar, tiled pages and gaps. */
     private Dialog layoutLook() {
         Theme t = activity.theme;
-        Tui w = new Tui(activity, t, "Layout");
+        Tui w = window("Layout");
         toggle(w, "barLine", "static bar on top", false, "layout");
         boolean tiled = t.prefs.getString("drawer", "full").equals("tiled");
-        w.item((tiled ? "[x] " : "[ ] ") + "tiled apps, work & search", () -> {
+        w.item((tiled ? "[x] " : "[ ] ") + "tiled app, work & search pages", () -> {
             t.prefs.edit().putString("drawer", tiled ? "full" : "tiled").apply();
             apply("layout");
         });
+        toggle(w, "dots", "page dots", true, "layout");
         w.item("gaps >", () -> open(gaps()));
+        w.note("App lists inside a space: add \"apps tiled\" or \"work tiled\" under Widgets.");
         w.item("< back", () -> open(activity.viaHomeMenu ? home() : main()));
         return w.show();
     }
 
     private Dialog gaps() {
         boolean[] changed = {false};
+        SharedPreferences p = activity.theme.prefs;
         Tui w = window("Gaps");
-        String[][] all = {{"gapTop", "top"}, {"gapBottom", "bottom"}, {"gapSides", "sides"},
-                {"gapBetween", "between"}};
-        for (String[] gap : all) {
-            int unset = gap[0].equals("gapSides") ? 32 : 12;
-            w.stepper(gap[1], activity.theme.prefs.getInt(gap[0], unset), 4, 0, 96, value -> {
-                activity.theme.prefs.edit().putInt(gap[0], value).apply();
-                changed[0] = true;
-            });
-        }
-        boolean fill = activity.theme.prefs.getString("align", "fill").equals("fill");
-        w.item("widgets ........ " + (fill ? "Fill" : "Centred"), () -> {
-            activity.theme.prefs.edit().putString("align", fill ? "centre" : "fill").apply();
+        boolean uniform = p.getString("gapMode", "free").equals("uniform");
+        w.item("edges .......... " + (uniform ? "Uniform" : "Free"), () -> {
+            changed[0] = false; // rebuilt right here
+            SharedPreferences.Editor edit = p.edit().putString("gapMode", uniform ? "free" : "uniform");
+            if (!uniform) {
+                int all = p.getInt("gapTop", 12);
+                edit.putInt("gapBottom", all).putInt("gapSides", all);
+            }
+            edit.apply();
             apply("gaps");
         });
-        return lasting(w, changed, "main", activity.currentSpace());
+        if (uniform) {
+            w.stepper("all edges", p.getInt("gapTop", 12), 4, 0, 96, value -> {
+                p.edit().putInt("gapTop", value).putInt("gapBottom", value).putInt("gapSides", value).apply();
+                changed[0] = true;
+            });
+        } else {
+            String[][] edges = {{"gapTop", "top"}, {"gapBottom", "bottom"}, {"gapSides", "sides"}};
+            for (String[] gap : edges) {
+                w.stepper(gap[1], p.getInt(gap[0], gap[0].equals("gapSides") ? 32 : 12), 4, 0, 96, value -> {
+                    p.edit().putInt(gap[0], value).apply();
+                    changed[0] = true;
+                });
+            }
+        }
+        w.note("Between widgets, on its own:");
+        w.stepper("between", p.getInt("gapBetween", 12), 4, 0, 96, value -> {
+            p.edit().putInt("gapBetween", value).apply();
+            changed[0] = true;
+        });
+        boolean fill = p.getString("align", "fill").equals("fill");
+        w.item("widgets ........ " + (fill ? "Fill" : "Centred"), () -> {
+            changed[0] = false;
+            p.edit().putString("align", fill ? "centre" : "fill").apply();
+            apply("gaps");
+        });
+        return lasting(w, changed, "layout", activity.currentSpace());
     }
 
     private Dialog webSearch() {
@@ -1113,6 +1149,7 @@ final class SettingsMenu {
             case "lines": open(lines()); break;
             case "gaps": open(gaps()); break;
             case "layout": open(layoutLook()); break;
+            case "look": open(look()); break;
             case "search": open(search()); break;
             case "item": open(widgetItem(space)); break;
             case "web": open(webSearch()); break;

@@ -15,8 +15,10 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   Widgets are evenly spaced; add **gap** widgets (as many as you like) where you want more room.
 - **Spaces window:** every space and its widgets as one tree. Tap a name to change or remove it, drag `≡` to
   move a widget, also into another space, or add with *[+] add*.
-- **Gaps:** top, bottom, sides and between widgets. Widgets *fill* the space from the top gap to the bottom
+- **Gaps:** the edges either uniform (one value) or free (top, bottom, sides), and between widgets on its own. Widgets *fill* the space from the top gap to the bottom
   gap, so every space lines up, or sit *centred*.
+- **Apps tiled / work tiled** widgets: the app lists inside a space, filling it between the gaps; two in one
+  space share it evenly. The keyboard opens when you swipe to them (if auto keyboard is on).
 - **World clock** widget: the time in cities you pick from Android's own list (offline), with the weekday.
 - **Animations** are off by default (under *Look*): pages and windows appear at once.
 - Hold an empty spot and choose **Layout** for the static bar, tiled pages and gaps.
