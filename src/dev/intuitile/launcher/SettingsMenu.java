@@ -386,10 +386,11 @@ final class SettingsMenu {
             head.setOnClickListener(v -> go.to("space:" + s.name));
             tree.addView(head);
             if (!s.kind.equals(Layout.BLANK)) continue;
+            head.setPadding(head.getPaddingLeft(), head.getPaddingTop(), head.getPaddingRight(), 0);
             for (String widget : s.widgets) {
                 LinearLayout row = new LinearLayout(activity);
-                TextView name = w.label("\u251c\u2500\u2500 " + activity.widgets().label(widget),
-                        activity.theme.fg);
+                row.addView(w.branchLine(false));
+                TextView name = w.label(activity.widgets().label(widget), activity.theme.fg);
                 name.setSingleLine(true);
                 name.setBackground(activity.theme.pressable());
                 name.setOnClickListener(v -> go.to("item:" + widget));
@@ -401,7 +402,9 @@ final class SettingsMenu {
                 row.setTag(new String[] {"widget", widget});
                 tree.addView(row);
             }
-            TextView add = w.label("\u2514\u2500\u2500 [+] add", activity.theme.dim);
+            LinearLayout add = new LinearLayout(activity);
+            add.addView(w.branchLine(true));
+            add.addView(w.label("[+] add", activity.theme.dim), new LinearLayout.LayoutParams(0, -2, 1));
             add.setBackground(activity.theme.pressable());
             add.setTag(new String[] {"add", s.name});
             add.setOnClickListener(v -> go.to("add:" + s.name));
@@ -675,6 +678,7 @@ final class SettingsMenu {
             apply("layout");
         });
         toggle(w, "dots", "page dots", true, "layout");
+        toggle(w, "loopSpaces", "endless swiping", false, "layout");
         w.item("gaps >", () -> open(gaps()));
         w.note("App lists inside a space: add \"apps tiled\" or \"work tiled\" under Widgets.");
         w.item("< back", () -> open(activity.viaHomeMenu ? home() : main()));
@@ -1052,12 +1056,6 @@ final class SettingsMenu {
             int role = i;
             w.item(Palette.ROLES[role] + "  " + Palette.hex(t.colour(role)), () -> open(pick(role)));
         }
-        w.stepper("widget background opacity %",
-                t.prefs.getInt("fillAlpha", t.prefs.getString("backing", "").equals("frame") ? 60 : 78),
-                5, 0, 100, value -> {
-                    t.prefs.edit().putInt("fillAlpha", value).apply();
-                    t.restyled();
-                });
         w.item("solid wallpaper  " + Palette.hex(Wallpaper.solid(t)), () -> open(solid()));
         if (t.modified()) {
             w.item("save as theme >", () -> open(saveAs(saved().nextName(), null)));
@@ -1072,6 +1070,15 @@ final class SettingsMenu {
         Tui w = window(Palette.title(Palette.ROLES[role]));
         Picker picker = new Picker(activity, activity.theme, role);
         w.view(picker);
+        if (role == 0) {
+            Theme t = activity.theme;
+            w.stepper("opacity %",
+                    t.prefs.getInt("fillAlpha", t.prefs.getString("backing", "").equals("frame") ? 60 : 78),
+                    5, 0, 100, value -> {
+                        t.prefs.edit().putInt("fillAlpha", value).apply();
+                        t.restyled();
+                    });
+        }
         w.primary("use this color", () -> {
             activity.theme.prefs.edit().putInt("colour" + role, picker.colour()).apply();
             apply("colors");

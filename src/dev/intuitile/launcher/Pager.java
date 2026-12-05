@@ -21,6 +21,8 @@ final class Pager extends ViewGroup {
     Listener listener;
     /** Whether pages glide into place; a finger still drags them either way. */
     boolean animate;
+    /** Past the last space comes the first again, and the other way round. */
+    boolean loop;
 
     Pager(Context c) {
         super(c);
@@ -105,8 +107,9 @@ final class Pager extends ViewGroup {
             }
             if (dragging) {
                 int max = (getChildCount() - 1) * getWidth();
+                int over = loop && getChildCount() > 1 ? getWidth() / 3 : 0;
                 int x = getScrollX() + Math.round(lastX - e.getX());
-                scrollTo(Math.max(0, Math.min(max, x)), 0);
+                scrollTo(Math.max(-over, Math.min(max + over, x)), 0);
                 lastX = e.getX();
             }
         } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
@@ -114,7 +117,14 @@ final class Pager extends ViewGroup {
             float vx = velocity.getXVelocity();
             int target = (getScrollX() + getWidth() / 2) / Math.max(1, getWidth());
             if (action == MotionEvent.ACTION_UP && Math.abs(vx) > fling) target = page + (vx < 0 ? 1 : -1);
-            show(target, true);
+            int last = getChildCount() - 1;
+            if (getScrollX() < -getWidth() / 6) target = -1;
+            if (getScrollX() > last * getWidth() + getWidth() / 6) target = last + 1;
+            if (loop && last > 0 && (target < 0 || target > last)) {
+                show(target < 0 ? last : 0, false); // round to the other end
+            } else {
+                show(target, true);
+            }
             velocity.recycle();
             velocity = null;
             dragging = false;

@@ -73,7 +73,9 @@ final class Tray extends LinearLayout {
             if (!on(theme, module)) continue;
             View v = module(c, module);
             if (v == null) continue;
-            addView(v);
+            // each module owns a column the full height of the bar: taps need not hit the glyph
+            v.setMinimumWidth(theme.dp(40));
+            addView(v, new LayoutParams(-2, -1));
             if (first) addView(new View(c), new LayoutParams(0, 1, 1)); // left | right
             first = false;
         }
@@ -182,10 +184,28 @@ final class Tray extends LinearLayout {
         Context c = getContext();
         if (sound) {
             AudioManager a = audio();
-            if (android.os.Build.VERSION.SDK_INT >= 23) {
-                a.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, 0);
+            int now = a.getStreamVolume(AudioManager.STREAM_MUSIC);
+            boolean silent = now == 0 || android.os.Build.VERSION.SDK_INT >= 23
+                    && a.isStreamMute(AudioManager.STREAM_MUSIC);
+            android.content.SharedPreferences p = theme.prefs;
+            if (silent) {
+                // explicitly on again, at the level it had: a toggle can stick at zero
+                if (android.os.Build.VERSION.SDK_INT >= 23) {
+                    a.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0);
+                } else {
+                    a.setStreamMute(AudioManager.STREAM_MUSIC, false);
+                }
+                if (a.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) {
+                    a.setStreamVolume(AudioManager.STREAM_MUSIC, Math.max(1, p.getInt("lastVolume",
+                            a.getStreamMaxVolume(AudioManager.STREAM_MUSIC) / 3)), 0);
+                }
             } else {
-                a.setStreamMute(AudioManager.STREAM_MUSIC, a.getStreamVolume(AudioManager.STREAM_MUSIC) > 0);
+                p.edit().putInt("lastVolume", now).apply();
+                if (android.os.Build.VERSION.SDK_INT >= 23) {
+                    a.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0);
+                } else {
+                    a.setStreamMute(AudioManager.STREAM_MUSIC, true);
+                }
             }
         } else if (Sliders.mayWrite(c)) {
             boolean auto = adaptive();
@@ -209,8 +229,9 @@ final class Tray extends LinearLayout {
         TextView shown = style(new TextView(c));
         shown.setVisibility(GONE);
         box.addView(shown);
+        box.setGravity(Gravity.CENTER);
         box.setContentDescription(sound ? "Volume: tap to mute, hold and slide to change"
-                : "Brightness: tap for adaptive, hold and slide to change");
+                : "Brightness: hold and slide to change");
         int slop = android.view.ViewConfiguration.get(c).getScaledTouchSlop();
         float[] from = new float[3]; // where the finger went down (x, y), the level then
         android.util.DisplayMetrics screen = c.getResources().getDisplayMetrics();
@@ -239,15 +260,10 @@ final class Tray extends LinearLayout {
                         return true;
                     }
                     boolean across = theme.prefs.getString("sliderAxis", "vertical").equals("horizontal");
-                    // up or right is more. The room left to the screen's edge in each
-                    // direction covers what is left of the range: a bar at the very top
-                    // still reaches 100%, however little room there is above it
+                    // up or right is more; a short move goes a long way: the whole range
+                    // in about a fingertip's travel, as there is little room above the bar
                     float moved = across ? e.getRawX() - from[0] : from[1] - e.getRawY();
-                    float room = across
-                            ? (moved >= 0 ? screen.widthPixels - from[0] : from[0])
-                            : (moved >= 0 ? from[1] : screen.heightPixels - from[1]);
-                    float range = moved >= 0 ? 1 - from[2] : from[2];
-                    float f = Math.max(0, Math.min(1, from[2] + moved / Math.max(1, room - theme.dp(8)) * range));
+                    float f = Math.max(0, Math.min(1, from[2] + moved / theme.dp(70)));
                     set(sound, f);
                     shown.setText(Math.round(f * 100) + "%");
                     draw();
@@ -255,9 +271,10 @@ final class Tray extends LinearLayout {
                 case android.view.MotionEvent.ACTION_UP:
                 case android.view.MotionEvent.ACTION_CANCEL:
                     box.removeCallbacks(hold);
-                    if (!held[0] && e.getActionMasked() == android.view.MotionEvent.ACTION_UP
+                    // brightness does nothing on a tap: only holding changes it
+                    if (sound && !held[0] && e.getActionMasked() == android.view.MotionEvent.ACTION_UP
                             && Math.hypot(e.getRawX() - from[0], e.getRawY() - from[1]) <= slop) {
-                        tap(sound);
+                        tap(true);
                     }
                     held[0] = false;
                     shown.setVisibility(GONE);
@@ -386,7 +403,7 @@ final class Tray extends LinearLayout {
         v.setTypeface(theme.icons);
         v.setTextSize(17);
         // glyphs are drawn wider than they say: a wide box and no padding, or they are cut
-        v.setMinWidth(theme.dp(32));
+        v.setMinWidth(theme.dp(40));
         v.setPadding(0, 0, 0, 0);
         v.setGravity(Gravity.CENTER);
         return v;

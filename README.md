@@ -15,6 +15,7 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   Widgets are evenly spaced; add **gap** widgets (as many as you like) where you want more room.
 - **Spaces window:** every space and its widgets as one tree. Tap a name to change or remove it, drag `≡` to
   move a widget, also into another space, or add with *[+] add*.
+- **Endless swiping** (Layout, off by default): past the last space comes the first again.
 - **Gaps:** the edges either uniform (one value) or free (top, bottom, sides), and between widgets on its own.
   The tallest widget in a space grows into the room that is left; app list widgets share it evenly.
 - **Widgets here** lists a space's widgets in order: drag `≡` to move, `[x]` to remove, tap for settings.
@@ -31,7 +32,7 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
 - **Bar** (on by default): like polybar, a boxed line as wide as the widgets on every space, always below
   Android's status bar and the camera. Hold it to choose and order its modules: time, notifications `*`,
   camera and microphone (shown only while an app uses them), ringer, network (tap for the network panel),
-  volume (tap to mute; hold and slide, up and down or sideways as chosen), brightness (tap for adaptive; hold and slide), weather
+  volume (tap to mute or unmute; hold and slide a little, up and down or sideways as chosen), brightness (hold and slide), weather
   (icon, icon and temperature, or temperature, in °C or °F), lamp, battery and a gear for the settings.
   The first sits on the left, the others on the right. Icons only unless you choose to show the battery %.
   Holding the thin strip above the bar opens the same menu as holding an empty spot. Tap the `*` for a second row with the
@@ -56,10 +57,11 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   Startpage or Bing; an address is opened directly), or is shared to an installed AI app (Claude, Gemini,
   ChatGPT and others) or any app you pick. Tap the line under the box to switch. The page can be turned off.
 - Lists that can be rearranged are dragged by their `≡` handle.
-- Settings sections open as a tree (`├─` options under their section), with *search...* fixed at the top of
-  every settings window. The bar's modules, the gaps, the line width and the widget background opacity
+- Menus have one look: the title bar holds `[< | >]` for back and forward (Android's Back works too),
+  everything else is plain rows with names on the left and values on the right; hex colors are shown in
+  their own color. A section's options are set in by a tab, and *search...* stays at the top. The bar's modules, the gaps, the line width and the widget background opacity
   change on screen as you set them.
-- **Colors:** widget background (with its own opacity, real transparency), text, dim text, accent, and the
+- **Colors:** widget background (its opacity, real transparency, is set in its own window), text, dim text, accent, and the
   solid wallpaper color. A wallpaper picture can also be darkened.
 - A menu longer than the window shows a scrollbar on its right, and settings
   windows start with a *search...* row.

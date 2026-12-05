@@ -29,7 +29,7 @@ final class Backup {
             "clock", "date", "battery", "weather", "lamp", "dots", "media", "drawerKeyboard", "statusLine",
             "sketchLocked", "clockSeconds", "nextAlarm", "barLine", "animations", "bar:time", "bar:notifications", "bar:ringer",
             "bar:network", "bar:weather", "bar:lamp", "bar:battery", "barText", "bar:camera", "bar:mic",
-            "bar:volume", "bar:brightness", "bar:settings");
+            "bar:volume", "bar:brightness", "bar:settings", "loopSpaces");
 
     final List<Entry> entries = new ArrayList<>();
     /** Lines that were not accepted. */

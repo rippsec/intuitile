@@ -48,10 +48,13 @@ final class Tui {
     private boolean bottom;
     /** Stays below the rows, however far they scroll. */
     private final LinearLayout footer;
-    private TextView backButton;
+    private TextView backButton, nextButton;
+    private Runnable backCommand;
+    /** The window left by "<", which ">" opens again. */
+    private static java.lang.ref.WeakReference<Tui> forward;
     private final LinearLayout header;
     /** Rows of the open section, drawn as branches of a tree. */
-    private java.util.List<TextView> branch;
+    private java.util.List<View> branch;
 
     Tui(Context c, Theme theme, String title) {
         context = c;
@@ -65,11 +68,30 @@ final class Tui {
         int edge = theme.dp(7);
         frame.setPadding(edge, edge, edge, edge + theme.dp(8));
 
+        // the title, and [< | >] for back and forward, in the one inverted bar
+        FrameLayout top = new FrameLayout(c);
+        top.setBackgroundColor(theme.fg);
         TextView bar = label(title, theme.bg);
-        bar.setBackgroundColor(theme.fg);
         bar.setGravity(Gravity.CENTER);
         bar.setSingleLine(true);
-        frame.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        top.addView(bar, new FrameLayout.LayoutParams(-1, -2));
+        LinearLayout nav = new LinearLayout(c);
+        android.graphics.drawable.GradientDrawable box = new android.graphics.drawable.GradientDrawable();
+        box.setStroke(theme.dp(1), theme.bg);
+        nav.setBackground(box);
+        backButton = arrow(0xF0141, "Back");
+        nextButton = arrow(0xF0142, "Forward");
+        View split = new View(c);
+        split.setBackgroundColor(theme.bg);
+        nav.addView(backButton, new LinearLayout.LayoutParams(theme.dp(38), -1));
+        nav.addView(split, new LinearLayout.LayoutParams(theme.dp(1), -1));
+        nav.addView(nextButton, new LinearLayout.LayoutParams(theme.dp(38), -1));
+        FrameLayout.LayoutParams right = new FrameLayout.LayoutParams(-2, -1, Gravity.RIGHT);
+        right.setMargins(0, theme.dp(5), theme.dp(5), theme.dp(5));
+        top.addView(nav, right);
+        backButton.setOnClickListener(v -> goBack());
+        nextButton.setOnClickListener(v -> goForward());
+        frame.addView(top, new LinearLayout.LayoutParams(-1, -2));
         // breathing room, so the first row is easy to hit
         frame.addView(new View(c), new LinearLayout.LayoutParams(-1, theme.dp(12)));
         // stays above the rows, however far they scroll
@@ -106,19 +128,20 @@ final class Tui {
         ((LinearLayout.LayoutParams) scroll.getLayoutParams()).height = -2;
         footer = new LinearLayout(c);
         footer.setOrientation(LinearLayout.VERTICAL);
-        footer.setPadding(0, theme.dp(8), 0, 0);
+        footer.setPadding(0, theme.dp(4), 0, 0);
         frame.addView(footer, new LinearLayout.LayoutParams(-1, -2));
         dialog.setContentView(frame);
     }
 
     /** "search..." as the first row, so the way to search is plain to see. */
     Tui search(Runnable command) {
-        TextView row = label("", theme.dim);
+        TextView row = label("", theme.fg);
         row.setText(theme.searchHint("search..."));
         row.setBackground(theme.pressable());
         row.setContentDescription("Search settings");
         row.setOnClickListener(v -> {
             dialog.dismiss();
+            forward = null;
             command.run();
         });
         header.addView(row, new LinearLayout.LayoutParams(-1, -2));
@@ -131,34 +154,56 @@ final class Tui {
         return exact(Palette.title(text), command);
     }
 
-    /** The one way out of every window: highlighted like the title, fixed at the bottom. */
+    /** Where "<" and Android's Back lead; without it they close the window. */
     private Tui back(Runnable command) {
-        if (backButton != null) footer.removeView(backButton);
-        backButton = solid("< Back", command);
-        footer.addView(backButton, new LinearLayout.LayoutParams(-1, -2));
+        backCommand = command;
         return this;
     }
 
-    /** The window's main action: highlighted like "back", just above it. */
-    Tui primary(String text, Runnable command) {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-        p.bottomMargin = theme.dp(6);
-        footer.addView(solid(text, command), 0, p);
-        return this;
-    }
-
-    private TextView solid(String text, Runnable command) {
-        TextView button = label(text, theme.bg);
-        button.setGravity(Gravity.CENTER);
+    private TextView arrow(int glyph, String name) {
+        TextView v = new TextView(context);
+        v.setText(Format.glyph(glyph));
+        v.setTypeface(theme.icons);
+        v.setTextSize(18);
+        v.setTextColor(theme.bg);
+        v.setGravity(Gravity.CENTER);
+        v.setContentDescription(name);
         StateListDrawable look = new StateListDrawable();
         look.addState(new int[] {android.R.attr.state_pressed}, new ColorDrawable(theme.dim));
-        look.addState(new int[0], new ColorDrawable(theme.fg));
-        button.setBackground(look);
-        button.setOnClickListener(v -> {
+        v.setBackground(look);
+        return v;
+    }
+
+    private void goBack() {
+        dialog.dismiss();
+        forward = new java.lang.ref.WeakReference<>(this);
+        if (backCommand != null) backCommand.run();
+    }
+
+    private static Tui ahead() {
+        Tui t = forward == null ? null : forward.get();
+        if (t == null || !(t.context instanceof android.app.Activity)) return null;
+        return ((android.app.Activity) t.context).isDestroyed() ? null : t;
+    }
+
+    /** Opens again the window that "<" just left. */
+    private void goForward() {
+        Tui next = ahead();
+        if (next == null || next == this) return;
+        dialog.dismiss();
+        forward = null;
+        next.dialog.show();
+        if (context instanceof Main) ((Main) context).track(next.dialog);
+    }
+
+    /** The window's main action: a row like the others, kept in view below them. */
+    Tui primary(String text, Runnable command) {
+        footer.addView(row(Palette.title(text), () -> {
             dialog.dismiss();
+            forward = null;
             command.run();
-        });
-        return button;
+        }), 0, new LinearLayout.LayoutParams(-1, -2));
+        return this;
     }
 
     /** A number with [-] and [+] beside it; the window stays open. */
@@ -193,25 +238,68 @@ final class Tui {
         return this;
     }
 
+    /** A section's rows are set in by a tab. */
     Tui endBranch() {
         if (branch == null) return this;
-        for (int i = 0; i < branch.size(); i++) {
-            TextView row = branch.get(i);
-            row.setText((i == branch.size() - 1 ? "  \u2514\u2500 " : "  \u251c\u2500 ") + row.getText());
+        for (View row : branch) {
+            row.setPadding(row.getPaddingLeft() + theme.dp(24), row.getPaddingTop(),
+                    row.getPaddingRight(), row.getPaddingBottom());
         }
         branch = null;
         return this;
     }
 
+    /**
+     * A row: "name .... value" or "name  value" puts the name on the left and the
+     * value on the right; a #rrggbb is shown in its own colour, as nvim does.
+     */
+    private View row(String text, Runnable click) {
+        String[] part = text.split("\\s*\\.{2,}\\s*|\\s{2,}", 2);
+        View row;
+        if (part.length == 2 && !part[0].trim().isEmpty() && !part[1].trim().isEmpty()) {
+            LinearLayout pair = new LinearLayout(context);
+            pair.setGravity(Gravity.CENTER_VERTICAL);
+            TextView name = label(part[0].trim(), theme.fg);
+            name.setPadding(0, 0, 0, 0);
+            TextView value = label("", theme.fg);
+            value.setText(colours(part[1].trim()));
+            value.setPadding(0, 0, 0, 0);
+            pair.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+            pair.addView(value);
+            pair.setPadding(theme.dp(12), theme.dp(4), theme.dp(12), theme.dp(4));
+            pair.setMinimumHeight(theme.dp(46));
+            row = pair;
+        } else {
+            TextView one = label("", theme.fg);
+            one.setText(colours(text));
+            row = one;
+        }
+        row.setBackground(theme.pressable());
+        row.setOnClickListener(v -> click.run());
+        return row;
+    }
+
+    /** Hex colours in a text, drawn on themselves. */
+    static CharSequence colours(String text) {
+        android.text.SpannableString s = new android.text.SpannableString(text);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("#[0-9a-fA-F]{6}").matcher(text);
+        while (m.find()) {
+            int c = 0xff000000 | Integer.parseInt(text.substring(m.start() + 1, m.end()), 16);
+            s.setSpan(new android.text.style.BackgroundColorSpan(c), m.start(), m.end(), 0);
+            s.setSpan(new android.text.style.ForegroundColorSpan(Palette.light(c) ? 0xff000000 : 0xffffffff),
+                    m.start(), m.end(), 0);
+        }
+        return s;
+    }
+
     /** An item whose text is the user's own: shown as typed. */
     Tui exact(String text, Runnable command) {
-        TextView row = label(text, theme.fg);
-        if (branch != null) branch.add(row);
-        row.setBackground(theme.pressable());
-        row.setOnClickListener(v -> {
+        View row = row(text, () -> {
             dialog.dismiss();
+            forward = null;
             command.run();
         });
+        if (branch != null) branch.add(row);
         rows.addView(row, new LinearLayout.LayoutParams(-1, -2));
         return this;
     }
@@ -333,10 +421,8 @@ final class Tui {
 
     /** A row that acts and leaves the window open. */
     Tui again(String text, Runnable command) {
-        TextView row = label(Palette.title(text), theme.fg);
+        View row = row(Palette.title(text), command);
         if (branch != null) branch.add(row);
-        row.setBackground(theme.pressable());
-        row.setOnClickListener(v -> command.run());
         rows.addView(row, new LinearLayout.LayoutParams(-1, -2));
         return this;
     }
@@ -362,13 +448,13 @@ final class Tui {
 
     Dialog show() {
         endBranch();
-        if (backButton == null) back(() -> {}); // nothing before it: back closes
-        // Android's Back goes one level up, as "< Back" does, instead of closing all
+        // ">" only when there is a window to go forward to
+        Tui next = ahead();
+        nextButton.setAlpha(next == null || next == this ? 0.35f : 1f);
+        // Android's Back goes one level up, as "<" does, instead of closing all
         dialog.setOnKeyListener((d, key, event) -> {
             if (key != android.view.KeyEvent.KEYCODE_BACK) return false;
-            if (event.getAction() == android.view.KeyEvent.ACTION_UP && !event.isCanceled()) {
-                backButton.performClick();
-            }
+            if (event.getAction() == android.view.KeyEvent.ACTION_UP && !event.isCanceled()) goBack();
             return true;
         });
         if (!theme.animations) dialog.getWindow().setWindowAnimations(0);
@@ -384,6 +470,22 @@ final class Tui {
         }
         w.setAttributes(p);
         return dialog;
+    }
+
+    /** ├ or └, drawn to the full height of its row so the lines join up. */
+    View branchLine(boolean last) {
+        Paint ink = new Paint();
+        ink.setColor(theme.dim);
+        ink.setStrokeWidth(theme.dp(1));
+        View v = new View(context) {
+            @Override protected void onDraw(Canvas c) {
+                float x = theme.dp(14), mid = getHeight() / 2f;
+                c.drawLine(x, 0, x, last ? mid : getHeight(), ink);
+                c.drawLine(x, mid, getWidth(), mid, ink);
+            }
+        };
+        v.setLayoutParams(new LinearLayout.LayoutParams(theme.dp(30), -1));
+        return v;
     }
 
     TextView label(String text, int colour) {

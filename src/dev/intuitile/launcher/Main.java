@@ -231,6 +231,7 @@ public final class Main extends Activity {
         pager = new Pager(this);
         theme.restyle.add(() -> drawDots(pager.page()));
         pager.animate = theme.animations;
+        pager.loop = theme.prefs.getBoolean("loopSpaces", false);
         if (!theme.animations) overridePendingTransition(0, 0); // no fade on a rebuild
         personal = new Drawer(false);
         work = new Drawer(true);
