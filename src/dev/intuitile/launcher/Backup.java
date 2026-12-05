@@ -28,7 +28,7 @@ final class Backup {
             "widgetFrames", "pinnedFrame", "pinnedLines", "listLines", "doubleTap", "notifications",
             "clock", "date", "battery", "weather", "lamp", "dots", "media", "drawerKeyboard", "statusLine",
             "sketchLocked", "clockSeconds", "nextAlarm", "barLine", "animations", "bar:time", "bar:notifications", "bar:ringer",
-            "bar:network", "bar:weather", "bar:lamp", "bar:battery");
+            "bar:network", "bar:weather", "bar:lamp", "bar:battery", "barText");
 
     final List<Entry> entries = new ArrayList<>();
     /** Lines that were not accepted. */
@@ -63,6 +63,7 @@ final class Backup {
         if (e.key.matches("gap(Top|Bottom|Sides|Between)")) return e.type.equals("i") && v.matches("\\d{1,2}");
         if (e.key.equals("zones")) return e.type.equals("s") && v.matches("[A-Za-z0-9_+\\-/\n]{0,1000}");
         if (e.key.equals("pinnedRows")) return e.type.equals("i") && v.matches("[3-9]|10");
+        if (e.key.matches("pad:[a-z :0-9]{1,30}")) return e.type.equals("i") && v.matches("\\d{1,2}");
         if (e.key.equals("sketchHeight")) return e.type.equals("i") && v.matches("\\d{2,4}");
         if (e.key.equals("shade")) return e.type.equals("i") && v.matches("[1-8]?\\d|90");
         if (!e.type.equals("s")) return false;

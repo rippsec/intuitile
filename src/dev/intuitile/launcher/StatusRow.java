@@ -62,6 +62,14 @@ final class StatusRow extends LinearLayout {
     static final String[] INDICATORS = {"battery", "weather", "lamp"};
     private Lamp lamp;
 
+    StatusRow(Context c, Theme theme, java.util.List<String> show, boolean iconsOnly) {
+        this(c, theme, show);
+        this.iconsOnly = iconsOnly;
+        drawWeather();
+    }
+
+    private boolean iconsOnly;
+
     StatusRow(Context c, Theme theme, java.util.List<String> show) {
         super(c);
         this.theme = theme;
@@ -167,6 +175,8 @@ final class StatusRow extends LinearLayout {
     }
 
     private void drawWeather() {
+        if (weather == null) return; // during construction
+        weather.setVisibility(VISIBLE);
         weatherIcon.setText("");
         weather.setContentDescription(null);
         if (!manual() && !allowed()) {
@@ -186,6 +196,9 @@ final class StatusRow extends LinearLayout {
         String degrees = Math.round(prefs.getFloat("temp", 0)) + "\u00b0C";
         weatherIcon.setText(Format.skyIcon(code));
         weather.setText(degrees);
+        // icons only: the degrees are said aloud, not shown; problems above stay readable
+        weather.setVisibility(iconsOnly ? GONE : VISIBLE);
+        weatherIcon.setContentDescription(degrees + " " + Format.sky(code));
         weather.setContentDescription(degrees + " " + Format.sky(code));
     }
 

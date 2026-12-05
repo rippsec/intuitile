@@ -34,6 +34,9 @@ final class Tray extends LinearLayout {
     private int battery = -1;
     private boolean plugged, listening;
     private int unread;
+    /** Tapping the star: shows which apps have something unread. */
+    Runnable onStar;
+    private final boolean text;
 
     private final BroadcastReceiver changes = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
@@ -54,6 +57,7 @@ final class Tray extends LinearLayout {
     Tray(Context c, Theme theme) {
         super(c);
         this.theme = theme;
+        text = theme.prefs.getBoolean("barText", false);
         setGravity(Gravity.CENTER_VERTICAL);
         setPadding(theme.dp(12), 0, theme.dp(12), 0);
         boolean first = true;
@@ -78,22 +82,27 @@ final class Tray extends LinearLayout {
             case "notifications":
                 star = style(new TextView(c));
                 star.setTextColor(Palette.light(theme.bg) ? 0xffc62828 : 0xffff5f5f);
-                star.setTextSize(18);
-                return pad(star);
+                star.setTextSize(20);
+                star.setMinWidth(theme.dp(32));
+                star.setGravity(Gravity.CENTER);
+                star.setContentDescription("Show apps with notifications");
+                star.setOnClickListener(v -> { if (onStar != null) onStar.run(); });
+                return star;
             case "ringer":
-                return pad(ringer = icon(c));
+                return ringer = icon(c);
             case "network":
-                return pad(network = icon(c));
+                return network = icon(c);
             case "battery":
                 LinearLayout box = new LinearLayout(c);
                 box.setGravity(Gravity.CENTER_VERTICAL);
                 box.addView(batteryIcon = icon(c));
                 box.addView(percent = style(new TextView(c)));
-                return pad(box);
+                percent.setVisibility(text ? VISIBLE : GONE);
+                return box;
             case "weather":
             case "lamp":
                 if (module.equals("lamp") && !Lamp.available(c)) return null;
-                StatusRow row = new StatusRow(c, theme, Collections.singletonList(module));
+                StatusRow row = new StatusRow(c, theme, Collections.singletonList(module), !text);
                 rows.add(row);
                 if (module.equals("weather")) weather = row;
                 return row;
@@ -135,11 +144,15 @@ final class Tray extends LinearLayout {
 
     private void draw() {
         Context c = getContext();
-        if (star != null) star.setText(unread > 0 ? "*" : "");
+        if (star != null) {
+            star.setText(unread > 0 ? "*" : "");
+            star.setVisibility(unread > 0 ? VISIBLE : GONE);
+        }
         if (ringer != null) {
             int mode = ((AudioManager) c.getSystemService(Context.AUDIO_SERVICE)).getRingerMode();
             ringer.setText(mode == AudioManager.RINGER_MODE_SILENT ? Format.glyph(984449)
                     : mode == AudioManager.RINGER_MODE_VIBRATE ? Format.glyph(984422) : "");
+            ringer.setVisibility(mode == AudioManager.RINGER_MODE_NORMAL ? GONE : VISIBLE);
         }
         if (network != null) {
             NetworkInfo net = ((ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE))
@@ -158,7 +171,11 @@ final class Tray extends LinearLayout {
     private TextView icon(Context c) {
         TextView v = style(new TextView(c));
         v.setTypeface(theme.icons);
-        v.setTextSize(16);
+        v.setTextSize(17);
+        // glyphs are drawn wider than they say: a wide box and no padding, or they are cut
+        v.setMinWidth(theme.dp(32));
+        v.setPadding(0, 0, 0, 0);
+        v.setGravity(Gravity.CENTER);
         return v;
     }
 

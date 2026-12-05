@@ -164,6 +164,8 @@ public final class Main extends Activity {
     /** The icons of apps with something unread, under the notifications heading. */
     private LinearLayout noticeIcons;
     private HorizontalScrollView noticeRow;
+    private LinearLayout barIcons;
+    private HorizontalScrollView barRow;
     private TextView dots;
 
     private final LauncherApps.Callback packages = new LauncherApps.Callback() {
@@ -214,6 +216,22 @@ public final class Main extends Activity {
                 return true;
             });
             root.addView(tray, size);
+            // the star shows a second row with the apps' icons, only when tapped
+            barIcons = new LinearLayout(this);
+            barIcons.setGravity(Gravity.CENTER_VERTICAL);
+            barRow = iconRow(barIcons);
+            GradientDrawable under = new GradientDrawable();
+            under.setStroke(theme.stroke, theme.frame);
+            under.setColor((theme.bg & 0x00ffffff) | 0xc8000000);
+            barRow.setBackground(under);
+            LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(-1, -2);
+            second.leftMargin = second.rightMargin = size.leftMargin;
+            second.topMargin = dp(4);
+            root.addView(barRow, second);
+            tray.onStar = () -> {
+                barRow.setVisibility(barRow.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+                drawNoticeIcons();
+            };
         }
         if (fullscreen) hideUnderAndroids();
         pager = new Pager(this);
@@ -506,6 +524,9 @@ public final class Main extends Activity {
         if (sliders != null) sliders.stop();
         widgets.stop();
         if (tray != null) tray.stop();
+        // for privacy, the icons are folded away whenever the launcher is left
+        if (barRow != null) barRow.setVisibility(View.GONE);
+        if (noticeRow != null) noticeRow.setVisibility(View.GONE);
         if (media != null) media.stop();
         MediaAccess.watcher = null;
         if (!stay) {
@@ -571,8 +592,14 @@ public final class Main extends Activity {
             if (((String) b.getTag()).startsWith("gap:")) continue;
             b.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-            if (b.getMeasuredHeight() > most) {
-                most = b.getMeasuredHeight();
+            int h = b.getMeasuredHeight();
+            if (b.getTag().equals("pinned")) {
+                int count = prefs.getString("pins", "").split("\n").length;
+                h = Math.min(count + 1, theme.prefs.getInt("pinnedRows", 6))
+                        * Math.round(dp(48) * factor("pinned"));
+            }
+            if (h > most) {
+                most = h;
                 tallest = b;
             }
         }
@@ -624,7 +651,12 @@ public final class Main extends Activity {
         if (view.getLayoutParams() == null) view.setLayoutParams(new FrameLayout.LayoutParams(-1, -2));
         box[0].addView(view);
         // pinned rows size themselves in drawPins
-        if (!sizedByHeight(name) && !name.equals("pinned")) scale(view, factor(name));
+        if (!sizedByHeight(name) && !name.equals("pinned")) {
+            scale(view, factor(name));
+            int room = dp(theme.prefs.getInt("pad:" + name, 0));
+            view.setPadding(view.getPaddingLeft(), view.getPaddingTop() + room,
+                    view.getPaddingRight(), view.getPaddingBottom() + room);
+        }
         return box[0];
     }
 
@@ -690,6 +722,16 @@ public final class Main extends Activity {
         }
     }
 
+    /** More or less room above and below the content; the text keeps its size. */
+    private void pad(HoldBox box, String name, int direction) {
+        int before = theme.prefs.getInt("pad:" + name, 0);
+        int now = Math.max(0, Math.min(96, before + 6 * direction));
+        theme.prefs.edit().putInt("pad:" + name, now).apply();
+        View v = box.getChildAt(0);
+        int by = dp(now) - dp(before);
+        v.setPadding(v.getPaddingLeft(), v.getPaddingTop() + by, v.getPaddingRight(), v.getPaddingBottom() + by);
+    }
+
     /** In dp. */
     private int gapHeight(String name) {
         return theme.prefs.getInt("size:" + name, 24);
@@ -717,6 +759,10 @@ public final class Main extends Activity {
         if (!isList(name)) { // lists always fill their space
             w.again("[+] bigger", () -> step(box, name, 1));
             w.again("[-] smaller", () -> step(box, name, -1));
+        }
+        if (!sizedByHeight(name) && !name.equals("pinned")) {
+            w.again("[+] taller", () -> pad(box, name, 1));
+            w.again("[-] shorter", () -> pad(box, name, -1));
         }
         w.again("[^] move up", () -> shiftOnScreen(box, name, -1));
         w.again("[v] move down", () -> shiftOnScreen(box, name, 1));
@@ -779,23 +825,19 @@ public final class Main extends Activity {
                 homeNotices.setGravity(Gravity.CENTER);
                 homeNotices.setMinHeight(dp(48));
                 homeNotices.setBackground(theme.pressable());
-                homeNotices.setOnClickListener(v -> showNotices());
+                // the icons show only when asked for: nobody glancing sees which apps
+                homeNotices.setOnClickListener(v -> {
+                    if (unread(null).isEmpty()) {
+                        showNotices();
+                        return;
+                    }
+                    noticeRow.setVisibility(noticeRow.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+                    drawNoticeIcons();
+                });
                 notices.addView(homeNotices, new LinearLayout.LayoutParams(-1, -2));
                 noticeIcons = new LinearLayout(this);
                 noticeIcons.setGravity(Gravity.CENTER_VERTICAL);
-                noticeRow = new HorizontalScrollView(this) {
-                    // while there is more to scroll, sideways is for the icons, not for spaces
-                    @Override public boolean dispatchTouchEvent(MotionEvent e) {
-                        if (e.getActionMasked() == MotionEvent.ACTION_DOWN
-                                && (canScrollHorizontally(1) || canScrollHorizontally(-1))) {
-                            getParent().requestDisallowInterceptTouchEvent(true);
-                        }
-                        return super.dispatchTouchEvent(e);
-                    }
-                };
-                noticeRow.setScrollbarFadingEnabled(false);
-                noticeRow.addView(noticeIcons);
-                noticeRow.setVisibility(View.GONE);
+                noticeRow = iconRow(noticeIcons);
                 LinearLayout.LayoutParams row = new LinearLayout.LayoutParams(-2, -2);
                 row.bottomMargin = dp(6);
                 notices.addView(noticeRow, row);
@@ -1431,24 +1473,55 @@ public final class Main extends Activity {
         drawNoticeIcons();
     }
 
-    /** One icon per app with something unread; tapping it opens the app. */
+    /** A row of icons that scrolls sideways; hidden until asked for. */
+    private HorizontalScrollView iconRow(LinearLayout icons) {
+        HorizontalScrollView row = new HorizontalScrollView(this) {
+            // while there is more to scroll, sideways is for the icons, not for spaces
+            @Override public boolean dispatchTouchEvent(MotionEvent e) {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN
+                        && (canScrollHorizontally(1) || canScrollHorizontally(-1))) {
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                return super.dispatchTouchEvent(e);
+            }
+        };
+        row.setScrollbarFadingEnabled(false);
+        row.addView(icons);
+        row.setVisibility(View.GONE);
+        return row;
+    }
+
+    /** One icon per app with something unread, then the full list; tapping an icon opens the app. */
     private void drawNoticeIcons() {
-        if (noticeIcons == null) return;
-        noticeIcons.removeAllViews();
         List<App> waiting = unread(null);
-        for (App a : waiting) {
-            TextView icon = text("", 18, theme.fg);
-            Drawable d = appIcons.get(a.id, a.component, a.user, a.label);
-            if (d != null) icon.setCompoundDrawables(d, null, null, null);
-            else icon.setText(a.label.isEmpty() ? "?" : a.label.substring(0, 1).toUpperCase(Locale.getDefault()));
-            icon.setGravity(Gravity.CENTER);
-            icon.setPadding(dp(10), dp(6), dp(10), dp(6));
-            icon.setBackground(theme.pressable());
-            icon.setContentDescription("Open " + a.label);
-            icon.setOnClickListener(v -> launch(a));
-            noticeIcons.addView(icon);
+        for (LinearLayout icons : new LinearLayout[] {noticeIcons, barIcons}) {
+            if (icons == null) continue;
+            icons.removeAllViews();
+            for (App a : waiting) {
+                TextView icon = text("", 18, theme.fg);
+                Drawable d = appIcons.get(a.id, a.component, a.user, a.label);
+                if (d != null) icon.setCompoundDrawables(d, null, null, null);
+                else icon.setText(a.label.isEmpty() ? "?"
+                        : a.label.substring(0, 1).toUpperCase(Locale.getDefault()));
+                icon.setGravity(Gravity.CENTER);
+                icon.setPadding(dp(10), dp(6), dp(10), dp(6));
+                icon.setBackground(theme.pressable());
+                icon.setContentDescription("Open " + a.label);
+                icon.setOnClickListener(v -> launch(a));
+                icons.addView(icon);
+            }
+            TextView all = text("\u2261", 20, theme.dim);
+            all.setPadding(dp(10), dp(6), dp(10), dp(6));
+            all.setBackground(theme.pressable());
+            all.setContentDescription("All notifications");
+            all.setOnClickListener(v -> showNotices());
+            icons.addView(all);
         }
-        noticeRow.setVisibility(waiting.isEmpty() ? View.GONE : View.VISIBLE);
+        // nothing left: the rows close
+        if (waiting.isEmpty()) {
+            if (noticeRow != null) noticeRow.setVisibility(View.GONE);
+            if (barRow != null) barRow.setVisibility(View.GONE);
+        }
     }
 
     private void refilter() {

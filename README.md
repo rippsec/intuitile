@@ -10,7 +10,7 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   home (hold an empty spot). Widgets (notifications, sliders, clock, status row, media, pinned apps, and
   buttons that open the app or work list) can be placed in any blank space. Search, apps and work are spaces too.
 - Tapping the clock opens the default clock app. It can also show seconds and the next alarm (both off by default).
-- **Hold a widget** to make it bigger or smaller, move it up or down, or remove it; changes show as you tap.
+- **Hold a widget** to make it bigger or smaller, taller or shorter (room above and below, the text keeps its size), move it up or down, or remove it; changes show as you tap.
   The clock, status row, media and pinned apps also offer their own *settings* there.
   Widgets are evenly spaced; add **gap** widgets (as many as you like) where you want more room.
 - **Spaces window:** every space and its widgets as one tree. Tap a name to change or remove it, drag `≡` to
@@ -19,8 +19,9 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   The tallest widget in a space grows into the room that is left; app list widgets share it evenly.
 - **Widgets here** lists a space's widgets in order: drag `≡` to move, `[x]` to remove, tap for settings.
   **Add widgets** is its own window.
-- **Notifications** widget: under the heading, the icons of the apps with something unread (scroll sideways
-  if there are many); tap one to open the app. Widgets *fill* the space from the top gap to the bottom
+- **Notifications** widget: tap the heading to show the icons of the apps with something unread (scroll
+  sideways if there are many); tap one to open the app, or `≡` for the full list. For privacy the icons are
+  hidden again whenever you leave the launcher. Widgets *fill* the space from the top gap to the bottom
   gap, so every space lines up, or sit *centred*.
 - **Apps tiled / work tiled** widgets: the app lists inside a space, filling it between the gaps; two in one
   space share it evenly. The keyboard opens when you swipe to them (if auto keyboard is on).
@@ -30,6 +31,8 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
 - **Bar** (on by default): like polybar, a boxed line as wide as the widgets on every space, always below
   Android's status bar and the camera. Hold it to choose and order its modules: time, notifications `*`,
   ringer, network, weather, lamp and battery. The first sits on the left, the others on the right.
+  Icons only, unless you choose to show the battery % and degrees. Tap the `*` for a second row with the
+  icons of the apps that have notifications; tap one to open it.
 - **Android widgets** of installed apps can be placed in blank spaces (*Widgets here*, *Android widget*).
 - **Sketch pad** widget (draw right in the space, with its own eraser button, resize it by holding its buttons, or go full screen. The sketch in a space starts locked: read only, so nothing draws or erases (tap the padlock), and a
   notebook keeps named sketches on the phone): pen, lines, boxes, arrows, eraser, undo; saved as you draw, exportable as PNG.

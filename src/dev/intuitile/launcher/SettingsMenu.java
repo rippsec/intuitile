@@ -870,6 +870,12 @@ final class SettingsMenu {
                 changed[0] = true;
             }
         });
+        boolean words = t.prefs.getBoolean("barText", false);
+        w.item("battery %, degrees  " + (words ? "Shown" : "Icons only"), () -> {
+            changed[0] = false;
+            t.prefs.edit().putBoolean("barText", !words).apply();
+            apply("bar");
+        });
         if (Tray.on(t, "weather")) w.again("weather place >", activity::askPlace);
         return lasting(w, changed, "layout", activity.currentSpace());
     }
