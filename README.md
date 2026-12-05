@@ -39,7 +39,7 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   camera and microphone (red while an app uses them), ringer, network (tap for the network panel),
   volume (with a level bar; tap to mute or unmute; hold and slide a little, up and down or sideways as chosen), brightness (hold and slide), weather
   (icon, icon and temperature, or temperature, in °C or °F), lamp, battery and a gear for the settings.
-  The first sits on the left, the others on the right. Icons only unless you choose to show the battery %.
+  The first sits on the left, the others on the right, sliding sideways if they do not all fit. Icons only unless you choose to show the battery %.
   Holding the thin strip above the bar opens the same menu as holding an empty spot. Tap the `*` for a second row with the
   icons of the apps that have notifications; tap one to open it.
 - **Android widgets** of installed apps can be placed in blank spaces (*Widgets here*, *Android widget*).
@@ -62,7 +62,8 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   Startpage or Bing; an address is opened directly), or is shared to an installed AI app (Claude, Gemini,
   ChatGPT and others) or any app you pick. Tap the line under the box to switch. The page can be turned off.
 - Lists that can be rearranged are dragged by their `≡` handle.
-- Menus have one look: the title bar holds `[< | >]` for back and forward (Android's Back works too),
+- Menus have one look: the title bar holds `[< | >]`: back (as Android's Back), and the next settings window
+  in turn (Settings, Look, Theme, Colors, ... round and round),
   everything else is plain rows with names on the left and values on the right; hex colors are shown in
   their own color. A section's options are set in by a tab, and *search...* stays at the top. The bar's modules, the gaps, the line width and the widget background opacity
   change on screen as you set them.

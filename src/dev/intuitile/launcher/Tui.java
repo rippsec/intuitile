@@ -50,8 +50,7 @@ final class Tui {
     private final LinearLayout footer;
     private TextView backButton, nextButton;
     private Runnable backCommand;
-    /** The window left by "<", which ">" opens again. */
-    private static java.lang.ref.WeakReference<Tui> forward;
+    private Runnable nextCommand;
     private final LinearLayout header;
     /** Rows of the open section, drawn as branches of a tree. */
     private java.util.List<View> branch;
@@ -83,7 +82,7 @@ final class Tui {
         box.setStroke(theme.dp(1), theme.bg);
         nav.setBackground(box);
         backButton = arrow(0xF0141, "Back");
-        nextButton = arrow(0xF0142, "Forward");
+        nextButton = arrow(0xF0142, "Next settings");
         View split = new View(c);
         split.setBackgroundColor(theme.bg);
         // fixed heights: a plain view told to match its parent fills the whole window
@@ -146,7 +145,6 @@ final class Tui {
         row.setContentDescription("Search settings");
         row.setOnClickListener(v -> {
             dialog.dismiss();
-            forward = null;
             command.run();
         });
         header.addView(row, new LinearLayout.LayoutParams(-1, -2));
@@ -181,31 +179,25 @@ final class Tui {
 
     private void goBack() {
         dialog.dismiss();
-        forward = new java.lang.ref.WeakReference<>(this);
         if (backCommand != null) backCommand.run();
     }
 
-    private static Tui ahead() {
-        Tui t = forward == null ? null : forward.get();
-        if (t == null || !(t.context instanceof android.app.Activity)) return null;
-        return ((android.app.Activity) t.context).isDestroyed() ? null : t;
+    /** ">": the next window in a fixed order; dimmed where there is none. */
+    Tui next(Runnable command) {
+        nextCommand = command;
+        return this;
     }
 
-    /** Opens again the window that "<" just left. */
     private void goForward() {
-        Tui next = ahead();
-        if (next == null || next == this) return;
+        if (nextCommand == null) return;
         dialog.dismiss();
-        forward = null;
-        next.dialog.show();
-        if (context instanceof Main) ((Main) context).track(next.dialog);
+        nextCommand.run();
     }
 
     /** The window's main action: a row like the others, kept in view below them. */
     Tui primary(String text, Runnable command) {
         footer.addView(row(Palette.title(text), () -> {
             dialog.dismiss();
-            forward = null;
             command.run();
         }), 0, new LinearLayout.LayoutParams(-1, -2));
         return this;
@@ -301,7 +293,6 @@ final class Tui {
     Tui exact(String text, Runnable command) {
         View row = row(text, () -> {
             dialog.dismiss();
-            forward = null;
             command.run();
         });
         if (branch != null) branch.add(row);
@@ -453,9 +444,7 @@ final class Tui {
 
     Dialog show() {
         endBranch();
-        // ">" only when there is a window to go forward to
-        Tui next = ahead();
-        nextButton.setAlpha(next == null || next == this ? 0.35f : 1f);
+        nextButton.setAlpha(nextCommand == null ? 0.35f : 1f);
         // Android's Back goes one level up, as "<" does, instead of closing all
         dialog.setOnKeyListener((d, key, event) -> {
             if (key != android.view.KeyEvent.KEYCODE_BACK) return false;

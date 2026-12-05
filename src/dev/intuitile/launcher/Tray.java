@@ -92,6 +92,15 @@ final class Tray extends LinearLayout {
         text = theme.prefs.getBoolean("barText", false);
         setGravity(Gravity.CENTER_VERTICAL);
         setPadding(theme.dp(12), 0, theme.dp(12), 0);
+        // the first module on the left; the rest on the right, sliding sideways when they
+        // do not all fit
+        LinearLayout right = new LinearLayout(c);
+        right.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        android.widget.HorizontalScrollView slide = new android.widget.HorizontalScrollView(c);
+        slide.setFillViewport(true); // short rows still sit at the right end
+        slide.setScrollbarFadingEnabled(false);
+        slide.setScrollBarSize(theme.dp(2));
+        slide.addView(right, new android.widget.FrameLayout.LayoutParams(-2, -1));
         boolean first = true;
         for (String module : order(theme)) {
             if (!on(theme, module)) continue;
@@ -99,11 +108,11 @@ final class Tray extends LinearLayout {
             if (v == null) continue;
             // each module owns a column the full height of the bar: taps need not hit the glyph
             v.setMinimumWidth(theme.dp(40));
-            addView(v, new LayoutParams(-2, -1));
-            if (first) addView(new View(c), new LayoutParams(0, 1, 1)); // left | right
+            if (first) addView(v, new LayoutParams(-2, -1));
+            else right.addView(v, new LayoutParams(-2, -1));
             first = false;
         }
-        if (first) addView(new View(c), new LayoutParams(0, 1, 1));
+        addView(slide, new LayoutParams(0, -1, 1));
     }
 
     private View module(Context c, String module) {

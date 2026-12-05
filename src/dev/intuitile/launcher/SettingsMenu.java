@@ -30,15 +30,31 @@ final class SettingsMenu {
     }
 
     /** Sections that open one at a time, seven rows on screen. */
-    /** Set by the magnifier, so that a window saving on close reopens the search. */
-    private boolean wantSearch;
+    /** The window to reopen if this one rebuilds the screen on closing: search, or ">"'s next. */
+    private String jump;
 
-    /** A settings window: the title bar carries a search button. */
+    /** What ">" steps through, in order, round and round: window name and title. */
+    private static final String[][] STEPS = {
+            {"main", "Settings"}, {"look", "Look"}, {"themes", "Theme"}, {"colours", "Colors"},
+            {"wallpaper", "Wallpaper"}, {"font", "Font"}, {"backing", "Text style"},
+            {"lines", "Lines & frames"}, {"layout", "Layout"}, {"bar", "Bar modules"}, {"gaps", "Gaps"},
+            {"spaces", "Spaces"}, {"icons", "App icons"}, {"marks", "Notification marks"},
+            {"web", "Search with"},
+    };
+    /** The last of those shown; a window in between continues from it. */
+    private static int step = -1;
+
+    /** A settings window: "search..." at the top, ">" to the next settings window. */
     private Tui window(String title) {
-        wantSearch = false;
+        jump = null;
+        for (int i = 0; i < STEPS.length; i++) if (STEPS[i][1].equals(title)) step = i;
+        String next = STEPS[(step + 1) % STEPS.length][0];
         return new Tui(activity, activity.theme, title).search(() -> {
-            wantSearch = true;
+            jump = "search";
             open(search());
+        }).next(() -> {
+            jump = next;
+            show(next);
         });
     }
 
@@ -364,7 +380,7 @@ final class SettingsMenu {
             if (activity.isDestroyed()) return;
             activity.getWindow().getDecorView().post(() -> {
                 if (changed[0]) {
-                    activity.rebuild(wantSearch ? "search" : next[0], activity.currentSpace());
+                    activity.rebuild(jump != null ? jump : next[0], activity.currentSpace());
                 } else if (next[0] != null) {
                     show(next[0]);
                 }
@@ -641,7 +657,7 @@ final class SettingsMenu {
             // after the row's own command, which runs right after dismissing
             activity.getWindow().getDecorView().post(() -> {
                 if (changed[0]) {
-                    activity.rebuild(wantSearch ? "search" : done[0] ? back : null, space);
+                    activity.rebuild(jump != null ? jump : done[0] ? back : null, space);
                 }
                 else if (done[0] && back != null) show(back);
             });
