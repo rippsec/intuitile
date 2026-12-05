@@ -60,7 +60,7 @@ final class Backup {
         if (e.key.matches("colour[0-3]|wallColour")) return e.type.equals("i") && v.matches("-?\\d{1,10}");
         if (e.key.matches("size:[a-z :0-9]{1,30}")) return e.type.equals("i") && v.matches("-?\\d{1,4}");
         if (e.key.equals("lineColour")) return e.type.equals("i") && v.matches("-?\\d{1,10}");
-        if (e.key.equals("lineWidth")) return e.type.equals("i") && v.matches("[1-6]");
+        if (e.key.equals("lineWidth")) return e.type.equals("i") && v.matches("[1-9]|1[0-6]");
         if (e.key.matches("gap(Top|Bottom|Sides|Between)")) return e.type.equals("i") && v.matches("\\d{1,2}");
         if (e.key.equals("zones")) return e.type.equals("s") && v.matches("[A-Za-z0-9_+\\-/\n]{0,1000}");
         if (e.key.equals("pinnedRows")) return e.type.equals("i") && v.matches("[3-9]|10");

@@ -649,13 +649,14 @@ final class SettingsMenu {
         toggle(w, "pinnedLines", "lines between pinned apps", true, "lines");
         toggle(w, "listLines", "lines in the app list", false, "lines");
         w.item("colour ......... " + Palette.hex(activity.theme.frame), () -> open(lineColour()));
-        int width = activity.theme.prefs.getInt("lineWidth", 1);
-        w.item("width .......... " + width + " px", () -> {
-            activity.theme.prefs.edit().putInt("lineWidth", width >= 6 ? 1 : width + 1).apply();
-            apply("lines");
+        boolean[] changed = {false};
+        w.stepper("width (px)", activity.theme.prefs.getInt("lineWidth", 1), 1, 1, 16, value -> {
+            activity.theme.prefs.edit().putInt("lineWidth", value).apply();
+            changed[0] = true;
         });
-        w.item("< back", this::up);
-        return w.show();
+        // the screen is redrawn with the new width once the window closes
+        return lasting(w, changed, activity.viaLook ? "look" : activity.viaHomeMenu ? "home" : "main",
+                activity.currentSpace());
     }
 
     /** The look of the screens themselves: the static bar, tiled pages and gaps. */

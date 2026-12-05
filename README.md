@@ -67,7 +67,7 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
 - **Brightness and volume sliders** (off by default, under widgets). Brightness needs "modify system settings"
   and switches adaptive brightness off when used.
 - **Lines & frames:** frames around the home widgets and pinned apps, and lines between apps, each optional,
-  in their own colour and a width of 1 to 6 px.
+  in their own colour and a width you set, from 1 to 16 px.
 - **Swipe left:** every app, alphabetical, with the keyboard ready (this can be turned off). Type to filter; the keyboard's Go key opens the first match.
 - **App list and search look:** full screen, or a *tiled* window with a border and the wallpaper around it. The keyboard
   button above the list chooses whether the keyboard opens by itself.
