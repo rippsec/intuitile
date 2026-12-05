@@ -27,7 +27,7 @@ final class Backup {
     private static final List<String> FLAGS = Arrays.asList("fullscreen", "sliders", "webPage",
             "widgetFrames", "pinnedFrame", "pinnedLines", "listLines", "doubleTap", "notifications",
             "clock", "date", "battery", "weather", "lamp", "dots", "media", "drawerKeyboard", "statusLine",
-            "sketchLocked", "clockSeconds", "nextAlarm");
+            "sketchLocked", "clockSeconds", "nextAlarm", "barLine");
 
     final List<Entry> entries = new ArrayList<>();
     /** Lines that were not accepted. */
@@ -57,6 +57,9 @@ final class Backup {
         if (FLAGS.contains(e.key)) return flag(e);
         if (e.key.matches("colour[0-3]|wallColour")) return e.type.equals("i") && v.matches("-?\\d{1,10}");
         if (e.key.matches("size:[a-z :0-9]{1,30}")) return e.type.equals("i") && v.matches("-?\\d{1,4}");
+        if (e.key.equals("lineColour")) return e.type.equals("i") && v.matches("-?\\d{1,10}");
+        if (e.key.equals("lineWidth")) return e.type.equals("i") && v.matches("[1-6]");
+        if (e.key.matches("gap(Top|Bottom|Sides|Between)")) return e.type.equals("i") && v.matches("\\d{1,2}");
         if (e.key.equals("pinnedRows")) return e.type.equals("i") && v.matches("[3-9]|10");
         if (e.key.equals("sketchHeight")) return e.type.equals("i") && v.matches("\\d{2,4}");
         if (e.key.equals("shade")) return e.type.equals("i") && v.matches("[1-8]?\\d|90");
@@ -68,6 +71,7 @@ final class Backup {
             case "order": return v.length() <= 100;
             case "font": return v.matches("atkinson|jetbrains|terminus|tinos|0xproto|adwaita");
             case "backing": return v.matches("none|fill|frame|shadow|glow");
+            case "align": return v.matches("fill|centre");
             case "drawer": return v.matches("full|tiled");
             case "icons": return v.matches("off|original|mono|symbols");
             case "marks": return v.matches("star|count|bang|bang count|off");

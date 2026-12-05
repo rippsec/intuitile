@@ -103,8 +103,8 @@ final class SketchWidget {
         box.addView(tools);
         box.addView(book);
         View rule = new View(activity);
-        rule.setBackgroundColor(theme.line);
-        box.addView(rule, new LinearLayout.LayoutParams(-1, activity.dp(1)));
+        rule.setBackgroundColor(theme.frame);
+        box.addView(rule, new LinearLayout.LayoutParams(-1, theme.stroke));
         box.addView(pad, canvas);
         return box;
     }

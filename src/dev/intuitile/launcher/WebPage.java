@@ -46,8 +46,8 @@ final class WebPage {
             if (v == activity.web) {
                 page.addView(v);
             } else {
-                v.setBackgroundColor(theme.line);
-                page.addView(v, new LinearLayout.LayoutParams(-1, activity.dp(1)));
+                v.setBackgroundColor(theme.frame);
+                page.addView(v, new LinearLayout.LayoutParams(-1, theme.stroke));
             }
         }
         // tap to switch between engines and assistants without leaving the page
@@ -57,7 +57,11 @@ final class WebPage {
         note.setOnClickListener(v -> chooseTarget(note));
         page.addView(note);
         drawTarget(note);
-        return page;
+        if (!activity.tiled()) return page;
+        page.setPadding(0, 0, 0, 0);
+        View around = activity.window(page, page.getChildAt(0));
+        activity.doubleTapLocks(around);
+        return around;
     }
 
     private String target() {

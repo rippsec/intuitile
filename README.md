@@ -13,6 +13,11 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
 - **Hold a widget** to make it bigger or smaller, move it up or down, or remove it; changes show as you tap.
   The clock, status row, media and pinned apps also offer their own *settings* there.
   Widgets are evenly spaced; add **gap** widgets (as many as you like) where you want more room.
+- **Spaces window:** every space and its widgets as one tree. Tap a name to change or remove it, drag `≡` to
+  move a widget, also into another space, or add with *[+] add*.
+- **Gaps:** top, bottom, sides and between widgets. Widgets *fill* the space from the top gap to the bottom
+  gap, so every space lines up, or sit *centred*.
+- **Static bar** (off by default): a boxed status line as wide as the widgets, over every space.
 - **Android widgets** of installed apps can be placed in blank spaces (*Widgets here*, *Android widget*).
 - **Sketch pad** widget (draw right in the space, with its own eraser button, resize it by holding its buttons, or go full screen. The sketch in a space starts locked: read only, so nothing draws or erases (tap the padlock), and a
   notebook keeps named sketches on the phone): pen, lines, boxes, arrows, eraser, undo; saved as you draw, exportable as PNG.
@@ -43,9 +48,9 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
 - **Brightness and volume sliders** (off by default, under widgets). Brightness needs "modify system settings"
   and switches adaptive brightness off when used.
 - **Lines & frames:** frames around the home widgets and pinned apps, and lines between apps, each optional,
-  in a colour you pick there.
+  in their own colour and a width of 1 to 6 px.
 - **Swipe left:** every app, alphabetical, with the keyboard ready (this can be turned off). Type to filter; the keyboard's Go key opens the first match.
-- **App list look:** full screen, or a *tiled* window with a border and the wallpaper around it. The **kb**
+- **App list and search look:** full screen, or a *tiled* window with a border and the wallpaper around it. The **kb**
   button above the list chooses whether the keyboard opens by itself.
 - **Long-press:** a text menu to pin, unpin, rename, open app info, force stop (on Android's app page; a
   launcher may not stop apps itself) or uninstall (Android asks to confirm; preinstalled apps can be disabled); pinned apps can also be moved up and down.

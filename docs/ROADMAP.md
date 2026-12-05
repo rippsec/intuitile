@@ -35,8 +35,8 @@ status line in fullscreen mode, backup and restore.
 
 | Item | Approach | Challenge | Effort |
 |---|---|---|---|
-| Gaps and border width | Two settings (dp) used by every box through `Theme.widgetBox()` and page padding | Replace the fixed 12 and 32 dp | S |
-| App list as a window | Done: full or tiled. Next: margins from the gap settings | | |
+| Gaps and border width | Done: four gaps, line width 1 to 6 px and its own colour | | |
+| App list as a window | Done: app lists and search, full or tiled | | |
 | Unicode borders | A `Drawable` that draws box characters (`┌─┐│└┘`, double, `+---+`) to fit any size | **Bundled fonts lack U+2500-259F**: add the range and draw borders with one font | M |
 | ASCII art frames and dividers | A few styles drawn for this project | Art on asciiart.eu has its own authors: do not copy it into this repository without permission | M |
 | Frutiger Aero theme | Gradients, gloss highlight, rounded boxes, as a theme style with static drawing | Real blur needs Android 12 and costs performance: leave it out | M |

@@ -24,6 +24,8 @@ import android.widget.TextView;
 final class Tui {
     interface Input { void done(String text); }
 
+    interface Number { void chosen(int value); }
+
     /** A list that can be rearranged: its entries, their names, and one step up or down. */
     interface Order {
         java.util.List<String> keys();
@@ -40,7 +42,7 @@ final class Tui {
     private boolean bottom;
     /** Stays below the rows, however far they scroll. */
     private final LinearLayout footer;
-    private boolean hasBack;
+    private TextView backButton;
 
     Tui(Context c, Theme theme, String title) {
         context = c;
@@ -66,10 +68,11 @@ final class Tui {
         rows.setOrientation(LinearLayout.VERTICAL);
         scroll = new ScrollView(c) {
             @Override protected void onMeasure(int width, int height) {
-                if (visible > 0) {
-                    height = MeasureSpec.makeMeasureSpec(Math.min(visible * theme.dp(46),
-                            MeasureSpec.getSize(height)), MeasureSpec.AT_MOST);
-                }
+                // never more than nine rows at once: the rest scroll
+                int most = (visible > 0 ? visible : 9) * theme.dp(46);
+                int room = MeasureSpec.getMode(height) == MeasureSpec.UNSPECIFIED
+                        ? most : Math.min(most, MeasureSpec.getSize(height));
+                height = MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST);
                 super.onMeasure(width, height);
             }
         };
@@ -94,7 +97,22 @@ final class Tui {
 
     /** The one way out of every window: highlighted like the title, fixed at the bottom. */
     private Tui back(Runnable command) {
-        TextView button = label("< Back", theme.bg);
+        if (backButton != null) footer.removeView(backButton);
+        backButton = solid("< Back", command);
+        footer.addView(backButton, new LinearLayout.LayoutParams(-1, -2));
+        return this;
+    }
+
+    /** The window's main action: highlighted like "back", just above it. */
+    Tui primary(String text, Runnable command) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.bottomMargin = theme.dp(6);
+        footer.addView(solid(text, command), 0, p);
+        return this;
+    }
+
+    private TextView solid(String text, Runnable command) {
+        TextView button = label(text, theme.bg);
         button.setGravity(Gravity.CENTER);
         StateListDrawable look = new StateListDrawable();
         look.addState(new int[] {android.R.attr.state_pressed}, new ColorDrawable(theme.dim));
@@ -104,10 +122,32 @@ final class Tui {
             dialog.dismiss();
             command.run();
         });
-        footer.removeAllViews();
-        footer.addView(button, new LinearLayout.LayoutParams(-1, -2));
-        hasBack = true;
-        return this;
+        return button;
+    }
+
+    /** A number with [-] and [+] beside it; the window stays open. */
+    Tui stepper(String name, int start, int step, int least, int most, Number set) {
+        int[] now = {start};
+        LinearLayout row = new LinearLayout(context);
+        row.addView(label(name, theme.fg), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView less = label("[-]", theme.fg), value = label(String.valueOf(start), theme.fg),
+                more = label("[+]", theme.fg);
+        less.setContentDescription("Less " + name);
+        more.setContentDescription("More " + name);
+        for (TextView b : new TextView[] {less, more}) {
+            b.setBackground(theme.pressable());
+            b.setOnClickListener(v -> {
+                now[0] = Math.max(least, Math.min(most, now[0] + (b == more ? step : -step)));
+                value.setText(String.valueOf(now[0]));
+                set.chosen(now[0]);
+            });
+        }
+        value.setGravity(Gravity.CENTER);
+        value.setMinWidth(theme.dp(48));
+        row.addView(less);
+        row.addView(value);
+        row.addView(more);
+        return view(row);
     }
 
     /** An item whose text is the user's own: shown as typed. */
@@ -174,6 +214,15 @@ final class Tui {
             TextView name = label(order.name(key), theme.fg);
             name.setSingleLine(true);
             row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+            row.addView(handle(list, row, key, () -> {
+                // the order of the rows is the new order: move each into its place
+                for (int to = 0; to < list.getChildCount(); to++) {
+                    String wanted = (String) list.getChildAt(to).getTag();
+                    while (order.keys().indexOf(wanted) > to) order.move(wanted, -1);
+                }
+                fill(list, order);
+            }));
+            row.setTag(key);
             for (int by : new int[] {-1, 1}) {
                 boolean possible = by < 0 ? i > 0 : i < keys.size() - 1;
                 TextView arrow = label(by < 0 ? "[^]" : "[v]", possible ? theme.fg : theme.line);
@@ -189,6 +238,41 @@ final class Tui {
             }
             list.addView(row);
         }
+    }
+
+    /**
+     * "=" to drag a row up or down. The rows are reordered on screen as the finger
+     * moves; "dropped" then reads the new order from them.
+     */
+    TextView handle(LinearLayout list, View row, String name, Runnable dropped) {
+        TextView grip = label("\u2261", theme.dim);
+        grip.setContentDescription("Drag " + name);
+        float[] from = {0};
+        grip.setOnTouchListener((v, e) -> {
+            int action = e.getActionMasked();
+            if (action == android.view.MotionEvent.ACTION_DOWN) {
+                from[0] = e.getRawY();
+                grip.getParent().requestDisallowInterceptTouchEvent(true);
+                row.setBackgroundColor(theme.press);
+            } else if (action == android.view.MotionEvent.ACTION_MOVE) {
+                int at = list.indexOfChild(row);
+                int by = e.getRawY() - from[0] > row.getHeight() * 0.6f ? 1
+                        : from[0] - e.getRawY() > row.getHeight() * 0.6f ? -1 : 0;
+                if (by != 0 && at + by >= 0 && at + by < list.getChildCount()) {
+                    // move the neighbour, not the row under the finger
+                    View other = list.getChildAt(at + by);
+                    list.removeView(other);
+                    list.addView(other, at);
+                    from[0] += by * other.getHeight();
+                }
+            } else if (action == android.view.MotionEvent.ACTION_UP
+                    || action == android.view.MotionEvent.ACTION_CANCEL) {
+                row.setBackground(null);
+                list.post(dropped);
+            }
+            return true;
+        });
+        return grip;
     }
 
     /** A row that acts and leaves the window open. */
@@ -220,7 +304,7 @@ final class Tui {
     }
 
     Dialog show() {
-        if (!hasBack) back(() -> {}); // nothing before it: back closes
+        if (backButton == null) back(() -> {}); // nothing before it: back closes
         dialog.show();
         Window w = dialog.getWindow();
         w.setBackgroundDrawable(new ColorDrawable(0));
@@ -235,7 +319,7 @@ final class Tui {
         return dialog;
     }
 
-    private TextView label(String text, int colour) {
+    TextView label(String text, int colour) {
         TextView v = new TextView(context);
         v.setText(text);
         v.setTypeface(theme.mono);

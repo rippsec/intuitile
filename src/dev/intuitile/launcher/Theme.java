@@ -17,6 +17,8 @@ import android.graphics.drawable.StateListDrawable;
 final class Theme {
     final SharedPreferences prefs;
     final int bg, fg, dim, line, press;
+    /** Frames and divider lines: their own colour (else the theme's) and width. */
+    final int frame, stroke;
     static final String[] FONTS = {"atkinson", "jetbrains", "terminus", "tinos", "0xproto", "adwaita"};
     static final String[] BACKINGS = {"none", "fill", "frame", "shadow", "glow"};
 
@@ -40,6 +42,8 @@ final class Theme {
         accent = barColours()[0];
         icons = Typeface.createFromAsset(c.getAssets(), "icons.ttf");
         density = c.getResources().getDisplayMetrics().density;
+        frame = prefs.getInt("lineColour", line);
+        stroke = Math.max(1, dp(prefs.getInt("lineWidth", 1)));
     }
 
     static Typeface font(Context c, String name) {
@@ -61,7 +65,7 @@ final class Theme {
         if (!backing.equals("fill") && !backing.equals("frame")) return null;
         GradientDrawable box = new GradientDrawable();
         box.setColor((bg & 0x00ffffff) | (backing.equals("fill") ? 0xc8000000 : 0x99000000));
-        if (backing.equals("frame")) box.setStroke(dp(1), line);
+        if (backing.equals("frame")) box.setStroke(stroke, frame);
         return box;
     }
 
@@ -76,7 +80,7 @@ final class Theme {
         Drawable panel = panel();
         if (!prefs.getBoolean("widgetFrames", false)) return panel;
         GradientDrawable box = panel == null ? new GradientDrawable() : (GradientDrawable) panel;
-        box.setStroke(dp(1), line);
+        box.setStroke(stroke, frame);
         return box;
     }
 
@@ -132,6 +136,11 @@ final class Theme {
         StateListDrawable d = new StateListDrawable();
         d.addState(new int[] {android.R.attr.state_pressed}, new ColorDrawable(press));
         return d;
+    }
+
+    /** A space around or between widgets, chosen under "gaps"; in pixels. */
+    int gap(String which) {
+        return dp(prefs.getInt(which, which.equals("gapSides") ? 32 : 12));
     }
 
     int dp(int v) {

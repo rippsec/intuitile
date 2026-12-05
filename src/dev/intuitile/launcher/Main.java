@@ -186,10 +186,23 @@ public final class Main extends Activity {
         LinearLayout root = column();
         tray = null;
         // in fullscreen it replaces Android's status bar; otherwise it can sit below it
-        if (fullscreen || theme.prefs.getBoolean("statusLine", false)) {
+        boolean bar = theme.prefs.getBoolean("barLine", false);
+        if (fullscreen || bar || theme.prefs.getBoolean("statusLine", false)) {
             tray = new Tray(this, theme);
-            root.addView(tray, new LinearLayout.LayoutParams(-1, dp(32)));
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, dp(32));
+            if (bar) {
+                // a boxed bar as wide as the widgets, the same over every space
+                size.height = dp(36);
+                size.leftMargin = size.rightMargin = theme.gap("gapSides");
+                size.topMargin = theme.gap("gapTop");
+                GradientDrawable box = new GradientDrawable();
+                box.setStroke(theme.stroke, theme.frame);
+                box.setColor((theme.bg & 0x00ffffff) | 0xc8000000);
+                tray.setBackground(box);
+            }
+            root.addView(tray, size);
         }
+        if (fullscreen) hideUnderAndroids();
         pager = new Pager(this);
         personal = new Drawer(false);
         work = new Drawer(true);
@@ -228,7 +241,16 @@ public final class Main extends Activity {
                 if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
                     notch = Math.max(notch, insets.getDisplayCutout().getSafeInsetTop());
                 }
-                resize(tray, Math.max(dp(32), notch));
+                if (!theme.prefs.getBoolean("barLine", false)) {
+                    resize(tray, Math.max(dp(32), notch));
+                } else {
+                    LinearLayout.LayoutParams size = (LinearLayout.LayoutParams) tray.getLayoutParams();
+                    int top = notch + dp(4);
+                    if (size.topMargin != top) {
+                        size.topMargin = top;
+                        tray.post(tray::requestLayout);
+                    }
+                }
             }
             return insets;
         });
@@ -305,12 +327,13 @@ public final class Main extends Activity {
      */
     private View focusPage() {
         LinearLayout page = column();
-        page.setPadding(dp(32), dp(12), dp(32), dp(12));
+        page.setPadding(theme.gap("gapSides"), theme.gap("gapTop"),
+                theme.gap("gapSides"), theme.gap("gapBottom"));
         page.setGravity(Gravity.CENTER);
         page.addView(widget("clock"), new LinearLayout.LayoutParams(-1, -2));
         View line = widget("status");
         LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-1, -2);
-        gap.topMargin = dp(12);
+        gap.topMargin = theme.gap("gapBetween");
         page.addView(line, gap);
         TextView exit = button("[ exit focus ]");
         exit.setOnClickListener(v -> {
@@ -350,6 +373,22 @@ public final class Main extends Activity {
         v.post(() -> v.setLayoutParams(size));
     }
 
+    /**
+     * A swipe from the top shows Android's status bar: ours steps aside rather
+     * than showing through it, and a moment later Android's is hidden again.
+     */
+    @SuppressWarnings("deprecation")
+    private void hideUnderAndroids() {
+        View decor = getWindow().getDecorView();
+        Runnable again = this::paintWindow;
+        decor.setOnSystemUiVisibilityChangeListener(flags -> {
+            boolean shown = (flags & View.SYSTEM_UI_FLAG_FULLSCREEN) == 0;
+            if (tray != null) tray.setVisibility(shown ? View.INVISIBLE : View.VISIBLE);
+            decor.removeCallbacks(again);
+            if (shown) decor.postDelayed(again, 4000);
+        });
+    }
+
     void paintWindow() {
         Window w = getWindow();
         w.setBackgroundDrawable(Wallpaper.background(this, theme));
@@ -365,7 +404,7 @@ public final class Main extends Activity {
         }
         if (fullscreen) {
             // our own status line replaces Android's; a swipe from the top still shows that
-            flags |= View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            flags |= View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE
                     | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_STABLE;
             if (Build.VERSION.SDK_INT >= 28) {
                 WindowManager.LayoutParams p = w.getAttributes();
@@ -500,7 +539,8 @@ public final class Main extends Activity {
     /** A blank space filled with its widgets, in order. */
     private View widgetPage(Layout.Space space) {
         LinearLayout page = column();
-        page.setPadding(dp(32), dp(12), dp(32), dp(12));
+        page.setPadding(theme.gap("gapSides"), theme.gap("gapTop"),
+                theme.gap("gapSides"), theme.gap("gapBottom"));
         // a long press on empty space: rows and buttons keep their own
         page.setOnLongClickListener(v -> {
             new SettingsMenu(this).show("home");
@@ -508,18 +548,20 @@ public final class Main extends Activity {
         });
         doubleTapLocks(page);
 
-        // one even gap between neighbours; the whole column sits in the middle
-        page.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1));
+        // "fill": from the top gap to the bottom gap on every space, the last
+        // widget stretching; "centre": the column sits in the middle
+        boolean centred = theme.prefs.getString("align", "fill").equals("centre");
+        if (centred) page.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1));
         for (String name : space.widgets) {
             View box = holdable(space.name, name);
             page.addView(box, new LinearLayout.LayoutParams(-1, -2));
         }
-        page.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1));
+        if (centred) page.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1));
         spaceOut(page);
         if (space.widgets.isEmpty()) {
             TextView hint = text("hold to add widgets", 14, theme.dim);
             hint.setGravity(Gravity.CENTER);
-            page.addView(hint, 1);
+            page.addView(hint, centred ? 1 : 0);
         }
 
         ScrollView scroll = new ScrollView(this);
@@ -529,15 +571,37 @@ public final class Main extends Activity {
         return scroll;
     }
 
-    /** The widgets sit between the two flexible spacers. */
+    /** One gap between neighbours; when filling, the last widget takes what is left. */
     private void spaceOut(LinearLayout page) {
-        int first = -1;
+        List<HoldBox> boxes = new ArrayList<>();
         for (int i = 0; i < page.getChildCount(); i++) {
-            if (!(page.getChildAt(i) instanceof HoldBox)) continue;
-            if (first < 0) first = i;
-            LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) page.getChildAt(i).getLayoutParams();
-            p.topMargin = i == first ? 0 : dp(12);
-            page.getChildAt(i).setLayoutParams(p);
+            if (page.getChildAt(i) instanceof HoldBox) boxes.add((HoldBox) page.getChildAt(i));
+        }
+        boolean fill = !theme.prefs.getString("align", "fill").equals("centre");
+        for (int i = 0; i < boxes.size(); i++) {
+            HoldBox box = boxes.get(i);
+            LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) box.getLayoutParams();
+            p.topMargin = i == 0 ? 0 : theme.gap("gapBetween");
+            boolean stretched = fill && i == boxes.size() - 1 && !((String) box.getTag()).startsWith("gap:");
+            p.weight = stretched ? 1 : 0;
+            box.setLayoutParams(p);
+            View view = box.getChildAt(0);
+            // gaps and android widgets size themselves
+            if (((String) box.getTag()).startsWith("gap:")) continue;
+            view.getLayoutParams().height = stretched ? -1 : -2;
+            if (view instanceof LinearLayout) {
+                LinearLayout column = (LinearLayout) view;
+                if (stretched && column.getOrientation() == LinearLayout.VERTICAL
+                        && !((String) box.getTag()).equals("sketch")) {
+                    column.setGravity(Gravity.CENTER);
+                }
+                // the drawing takes the extra room, not the space under it
+                if (((String) box.getTag()).equals("sketch")) {
+                    View pad = column.getChildAt(column.getChildCount() - 1);
+                    ((LinearLayout.LayoutParams) pad.getLayoutParams()).weight = stretched ? 1 : 0;
+                }
+            }
+            view.requestLayout();
         }
     }
 
@@ -803,17 +867,19 @@ public final class Main extends Activity {
         pinned.setShowDividers(theme.prefs.getBoolean("pinnedLines", true)
                 ? LinearLayout.SHOW_DIVIDER_MIDDLE : LinearLayout.SHOW_DIVIDER_NONE);
         GradientDrawable divider = new GradientDrawable();
-        divider.setColor(theme.line);
-        divider.setSize(-1, dp(1));
+        divider.setColor(theme.frame);
+        divider.setSize(-1, theme.stroke);
         pinned.setDividerDrawable(divider);
         GradientDrawable box = new GradientDrawable();
-        if (theme.prefs.getBoolean("pinnedFrame", true)) box.setStroke(dp(1), theme.line);
+        if (theme.prefs.getBoolean("pinnedFrame", true)) box.setStroke(theme.stroke, theme.frame);
         if (theme.panel() != null) box.setColor((theme.bg & 0x00ffffff) | 0xc8000000);
         ScrollView scroll = new ScrollView(this) {
             @Override protected void onMeasure(int width, int height) {
                 int rows = theme.prefs.getInt("pinnedRows", 6);
                 int most = rows * Math.round(dp(48) * factor("pinned")) + (rows - 1) + 2 * dp(1);
-                super.onMeasure(width, MeasureSpec.makeMeasureSpec(most, MeasureSpec.AT_MOST));
+                // stretched to the bottom of the space, the height is already decided
+                super.onMeasure(width, MeasureSpec.getMode(height) == MeasureSpec.EXACTLY
+                        ? height : MeasureSpec.makeMeasureSpec(most, MeasureSpec.AT_MOST));
             }
         };
         // lets it scroll inside the page, which scrolls too; sideways swipes still change space
@@ -991,12 +1057,12 @@ public final class Main extends Activity {
         });
         header.addView(gear, new LinearLayout.LayoutParams(dp(52), -1));
         View above = new View(this);
-        above.setBackgroundColor(theme.line);
-        page.addView(above, new LinearLayout.LayoutParams(-1, dp(1)));
+        above.setBackgroundColor(theme.frame);
+        page.addView(above, new LinearLayout.LayoutParams(-1, theme.stroke));
         page.addView(header);
         View rule = new View(this);
-        rule.setBackgroundColor(theme.line);
-        page.addView(rule, new LinearLayout.LayoutParams(-1, dp(1)));
+        rule.setBackgroundColor(theme.frame);
+        page.addView(rule, new LinearLayout.LayoutParams(-1, theme.stroke));
 
         // stays put above the list, whatever the order or the scroll position
         TextView notices = row();
@@ -1030,8 +1096,9 @@ public final class Main extends Activity {
         drawer.list = list;
         list.setAdapter(adapter);
         if (theme.prefs.getBoolean("listLines", false)) {
-            list.setDivider(new ColorDrawable(theme.line));
-            list.setDividerHeight(1); // one physical pixel
+            list.setDivider(new ColorDrawable(theme.frame));
+            // one physical pixel at the thinnest setting
+            list.setDividerHeight(theme.prefs.getInt("lineWidth", 1) == 1 ? 1 : theme.stroke);
         } else {
             list.setDivider(null);
         }
@@ -1057,20 +1124,21 @@ public final class Main extends Activity {
         return drawer.page;
     }
 
-    private boolean tiled() {
+    boolean tiled() {
         return theme.prefs.getString("drawer", "full").equals("tiled");
     }
 
-    /** The app list as a tiled window: a border, with the wallpaper around it. */
-    private View window(LinearLayout page, View topLine) {
-        topLine.setVisibility(View.GONE);
+    /** A page as a tiled window: a border, with the wallpaper around it. */
+    View window(LinearLayout page, View topLine) {
+        if (topLine != null) topLine.setVisibility(View.GONE);
         GradientDrawable frame = new GradientDrawable();
-        frame.setStroke(dp(2), theme.line);
+        frame.setStroke(theme.stroke + dp(1), theme.frame);
         frame.setColor(theme.scrim() != 0 ? theme.scrim() : (theme.bg & 0x00ffffff) | 0xc8000000);
         page.setBackground(frame);
         page.setPadding(dp(2), dp(2), dp(2), dp(2));
         FrameLayout around = new FrameLayout(this);
-        around.setPadding(dp(12), dp(12), dp(12), dp(12));
+        int side = theme.gap("gapSides") / 2;
+        around.setPadding(side, theme.gap("gapTop"), side, theme.gap("gapBottom"));
         around.addView(page);
         return around;
     }
@@ -1637,10 +1705,11 @@ public final class Main extends Activity {
     private void drawDots(int page) {
         String kind = space(page).kind;
         // a tiled app list has wallpaper around it, as a blank space does
-        boolean plain = kind.equals(Layout.BLANK)
-                || tiled() && (kind.equals(Layout.APPS) || kind.equals(Layout.WORK));
+        boolean plain = kind.equals(Layout.BLANK) || tiled();
         dots.setBackgroundColor(plain ? 0 : theme.scrim());
-        if (tray != null) tray.setBackgroundColor(plain ? 0 : theme.scrim());
+        if (tray != null && !theme.prefs.getBoolean("barLine", false)) {
+            tray.setBackgroundColor(plain ? 0 : theme.scrim());
+        }
         below.setBackgroundColor(plain ? 0 : theme.scrim());
         StringBuilder s = new StringBuilder();
         for (int i = 0; i < pager.getChildCount(); i++) {
