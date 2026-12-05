@@ -103,7 +103,7 @@ public final class SketchActivity extends Activity {
             pad.width = WIDTHS[size];
             sizeButton.setText(Format.glyph(984521) + " " + SIZES[size]);
         });
-        colourButton = button(tools, Format.glyph(984024), "Colour", v -> {
+        colourButton = button(tools, Format.glyph(984024), "Color", v -> {
             int[] choice = {theme.fg, theme.accent, 0xffff5f5f, 0xff5fd75f, 0xff5fafff, 0xffffd75f};
             colour = (colour + 1) % choice.length;
             pad.colour = choice[colour];

@@ -63,11 +63,17 @@ final class Theme {
         }
     }
 
+    /** The widget background colour, with the transparency chosen in Colors. */
+    int fill() {
+        int percent = prefs.getInt("fillAlpha", backing.equals("frame") ? 60 : 78);
+        return (bg & 0x00ffffff) | (Math.round(percent * 2.55f) << 24);
+    }
+
     /** A box to put behind a block of text ("fill" or "frame"), else null. */
     Drawable panel() {
         if (!backing.equals("fill") && !backing.equals("frame")) return null;
         GradientDrawable box = new GradientDrawable();
-        box.setColor((bg & 0x00ffffff) | (backing.equals("fill") ? 0xc8000000 : 0x99000000));
+        box.setColor(fill());
         if (backing.equals("frame")) box.setStroke(stroke, frame);
         return box;
     }
@@ -75,7 +81,7 @@ final class Theme {
     /** The shade over a whole app list page, without gaps; 0 when no box is chosen. */
     int scrim() {
         if (!backing.equals("fill") && !backing.equals("frame")) return 0;
-        return (bg & 0x00ffffff) | (backing.equals("fill") ? 0xc8000000 : 0x99000000);
+        return fill();
     }
 
     /** The box behind a home widget: the text style's fill, a frame, both or neither. */

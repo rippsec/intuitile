@@ -209,33 +209,45 @@ final class Tray extends LinearLayout {
         TextView shown = style(new TextView(c));
         shown.setVisibility(GONE);
         box.addView(shown);
-        box.setContentDescription(sound ? "Volume: tap to mute, hold and slide sideways to change"
-                : "Brightness: tap for adaptive, hold and slide sideways to change");
+        box.setContentDescription(sound ? "Volume: tap to mute, hold and slide to change"
+                : "Brightness: tap for adaptive, hold and slide to change");
         int slop = android.view.ViewConfiguration.get(c).getScaledTouchSlop();
-        float[] from = new float[2];
+        float[] from = new float[3]; // where the finger went down (x, y), the level then
+        android.util.DisplayMetrics screen = c.getResources().getDisplayMetrics();
         boolean[] held = {false};
         Runnable hold = () -> {
             held[0] = true;
             box.getParent().requestDisallowInterceptTouchEvent(true);
             box.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
-            from[1] = level(sound);
-            shown.setText(Math.round(from[1] * 100) + "%");
+            from[2] = level(sound);
+            shown.setText(Math.round(from[2] * 100) + "%");
             shown.setVisibility(VISIBLE);
         };
         box.setOnTouchListener((v, e) -> {
             switch (e.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_DOWN:
                     from[0] = e.getRawX();
+                    from[1] = e.getRawY();
                     held[0] = false;
                     box.postDelayed(hold, android.view.ViewConfiguration.getLongPressTimeout());
                     return true;
                 case android.view.MotionEvent.ACTION_MOVE:
                     if (!held[0]) {
-                        if (Math.abs(e.getRawX() - from[0]) > slop) box.removeCallbacks(hold);
+                        if (Math.hypot(e.getRawX() - from[0], e.getRawY() - from[1]) > slop) {
+                            box.removeCallbacks(hold);
+                        }
                         return true;
                     }
-                    // sideways: right is more; most of the bar's width covers the whole range
-                    float f = Math.max(0, Math.min(1, from[1] + (e.getRawX() - from[0]) / theme.dp(240)));
+                    boolean across = theme.prefs.getString("sliderAxis", "vertical").equals("horizontal");
+                    // up or right is more. The room left to the screen's edge in each
+                    // direction covers what is left of the range: a bar at the very top
+                    // still reaches 100%, however little room there is above it
+                    float moved = across ? e.getRawX() - from[0] : from[1] - e.getRawY();
+                    float room = across
+                            ? (moved >= 0 ? screen.widthPixels - from[0] : from[0])
+                            : (moved >= 0 ? from[1] : screen.heightPixels - from[1]);
+                    float range = moved >= 0 ? 1 - from[2] : from[2];
+                    float f = Math.max(0, Math.min(1, from[2] + moved / Math.max(1, room - theme.dp(8)) * range));
                     set(sound, f);
                     shown.setText(Math.round(f * 100) + "%");
                     draw();
@@ -244,7 +256,7 @@ final class Tray extends LinearLayout {
                 case android.view.MotionEvent.ACTION_CANCEL:
                     box.removeCallbacks(hold);
                     if (!held[0] && e.getActionMasked() == android.view.MotionEvent.ACTION_UP
-                            && Math.abs(e.getRawX() - from[0]) <= slop) {
+                            && Math.hypot(e.getRawX() - from[0], e.getRawY() - from[1]) <= slop) {
                         tap(sound);
                     }
                     held[0] = false;

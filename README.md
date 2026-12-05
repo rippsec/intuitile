@@ -31,7 +31,7 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
 - **Bar** (on by default): like polybar, a boxed line as wide as the widgets on every space, always below
   Android's status bar and the camera. Hold it to choose and order its modules: time, notifications `*`,
   camera and microphone (shown only while an app uses them), ringer, network (tap for the network panel),
-  volume (tap to mute; hold and slide right or left), brightness (tap for adaptive; hold and slide), weather
+  volume (tap to mute; hold and slide, up and down or sideways as chosen), brightness (tap for adaptive; hold and slide), weather
   (icon, icon and temperature, or temperature, in °C or °F), lamp, battery and a gear for the settings.
   The first sits on the left, the others on the right. Icons only unless you choose to show the battery %.
   Holding the thin strip above the bar opens the same menu as holding an empty spot. Tap the `*` for a second row with the
@@ -56,6 +56,10 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   Startpage or Bing; an address is opened directly), or is shared to an installed AI app (Claude, Gemini,
   ChatGPT and others) or any app you pick. Tap the line under the box to switch. The page can be turned off.
 - Lists that can be rearranged are dragged by their `≡` handle.
+- Settings sections open as a tree (`├─` options under their section), with *search...* fixed at the top of
+  every settings window. The bar's modules and the gaps change on screen as you set them.
+- **Colors:** widget background (with its own opacity, real transparency), text, dim text, accent, and the
+  solid wallpaper color. A wallpaper picture can also be darkened.
 - A menu longer than the window shows a scrollbar on its right, and settings
   windows start with a *search...* row.
 - In any menu, Android's Back goes up one level, like the *< Back* button.
@@ -67,14 +71,14 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
 - **Brightness and volume sliders** (off by default, under widgets). Brightness needs "modify system settings"
   and switches adaptive brightness off when used.
 - **Lines & frames:** frames around the home widgets and pinned apps, and lines between apps, each optional,
-  in their own colour and a width you set, from 1 to 16 px.
+  in their own color and a width you set, from 1 to 16 px.
 - **Swipe left:** every app, alphabetical, with the keyboard ready (this can be turned off). Type to filter; the keyboard's Go key opens the first match.
 - **App list and search look:** full screen, or a *tiled* window with a border and the wallpaper around it. The keyboard
   button above the list chooses whether the keyboard opens by itself.
 - **Long-press:** a text menu to pin, unpin, rename, open app info, force stop (on Android's app page; a
   launcher may not stop apps itself) or uninstall (Android asks to confirm; preinstalled apps can be disabled); pinned apps can also be moved up and down.
-- **Settings** (gear above the app list): 18 colour themes, a colour wheel or hex codes, saving your own themes, a wallpaper that runs on behind the navigation buttons, colours taken from your wallpaper, six fonts, text styles for readability (box,
-  frame, shadow, glow), wallpaper (a picture with adjustable shade, or a solid colour), which widgets
+- **Settings** (gear above the app list): 18 color themes, a color wheel or hex codes, saving your own themes, a wallpaper that runs on behind the navigation buttons, colors taken from your wallpaper, six fonts, text styles for readability (box,
+  frame, shadow, glow), wallpaper (a picture with adjustable shade, or a solid color), which widgets
   show, the style of the audio buttons and of the notification marks.
 - **Notifications:** with notification access, a section at the top of each app list, and a line at the top of
   the home screen, show the apps with unread ones. Apps also get a red mark (`*`, `[3]`, `[!]` or off). Swiping a

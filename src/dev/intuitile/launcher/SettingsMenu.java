@@ -55,7 +55,7 @@ final class SettingsMenu {
 
         if (section(w, open, "look")) {
             w.item("theme .......... " + shown(t.name()), () -> open(themes()));
-            w.item("colours ........ >", () -> open(colours()));
+            w.item("colors ........ >", () -> open(colours()));
             w.item("wallpaper ...... >", () -> open(wallpaper()));
             w.item("font ........... " + Palette.title(t.prefs.getString("font", Theme.FONTS[0])),
                     () -> open(choose("font", "Font", Theme.FONTS)));
@@ -174,8 +174,8 @@ final class SettingsMenu {
 
     private List<Entry> entries() {
         List<Entry> e = new ArrayList<>();
-        e.add(new Entry("theme", "look colour scheme dark light", () -> open(themes())));
-        e.add(new Entry("colours", "look wheel hex custom save", () -> open(colours())));
+        e.add(new Entry("theme", "look color scheme dark light", () -> open(themes())));
+        e.add(new Entry("colors", "look wheel hex custom save colour widget background opacity transparency solid wallpaper", () -> open(colours())));
         e.add(new Entry("wallpaper", "look picture background shade solid pywal", () -> open(wallpaper())));
         e.add(new Entry("font", "look text typeface", () -> open(choose("font", "Font", Theme.FONTS))));
         e.add(new Entry("text style", "look box fill frame shadow glow readability",
@@ -279,11 +279,15 @@ final class SettingsMenu {
     /** Adds a section heading and says whether its rows should follow. */
     private boolean section(Tui w, String open, String name) {
         boolean is = open.equals(name);
+        w.endBranch();
         w.item((is ? "\u25be " : "\u25b8 ") + Palette.title(name), () -> {
             activity.theme.prefs.edit().putString("section", is ? "" : name).apply();
             open(main());
         });
-        if (is) w.revealLast();
+        if (is) {
+            w.revealLast();
+            w.branch();
+        }
         return is;
     }
 
@@ -309,7 +313,7 @@ final class SettingsMenu {
         activity.viaLook = true;
         Tui w = window("Look");
         w.item("theme .......... " + shown(t.name()), () -> open(themes()));
-        w.item("colours ........ >", () -> open(colours()));
+        w.item("colors ........ >", () -> open(colours()));
         w.item("wallpaper ...... >", () -> open(wallpaper()));
         w.item("font ........... " + Palette.title(t.prefs.getString("font", Theme.FONTS[0])),
                 () -> open(choose("font", "Font", Theme.FONTS)));
@@ -648,7 +652,7 @@ final class SettingsMenu {
         toggle(w, "pinnedFrame", "frame around pinned apps", true, "lines");
         toggle(w, "pinnedLines", "lines between pinned apps", true, "lines");
         toggle(w, "listLines", "lines in the app list", false, "lines");
-        w.item("colour ......... " + Palette.hex(activity.theme.frame), () -> open(lineColour()));
+        w.item("color ......... " + Palette.hex(activity.theme.frame), () -> open(lineColour()));
         boolean[] changed = {false};
         w.stepper("width (px)", activity.theme.prefs.getInt("lineWidth", 1), 1, 1, 16, value -> {
             activity.theme.prefs.edit().putInt("lineWidth", value).apply();
@@ -695,21 +699,21 @@ final class SettingsMenu {
         if (uniform) {
             w.stepper("all edges", p.getInt("gapTop", 12), 4, 0, 96, value -> {
                 p.edit().putInt("gapTop", value).putInt("gapBottom", value).putInt("gapSides", value).apply();
-                changed[0] = true;
+                activity.applyGaps();
             });
         } else {
             String[][] edges = {{"gapTop", "top"}, {"gapBottom", "bottom"}, {"gapSides", "sides"}};
             for (String[] gap : edges) {
                 w.stepper(gap[1], p.getInt(gap[0], gap[0].equals("gapSides") ? 32 : 12), 4, 0, 96, value -> {
                     p.edit().putInt(gap[0], value).apply();
-                    changed[0] = true;
+                    activity.applyGaps();
                 });
             }
         }
         w.note("Between widgets, on its own:");
         w.stepper("between", p.getInt("gapBetween", 12), 4, 0, 96, value -> {
             p.edit().putInt("gapBetween", value).apply();
-            changed[0] = true;
+            activity.applyGaps();
         });
         return lasting(w, changed, "layout", activity.currentSpace());
     }
@@ -853,11 +857,10 @@ final class SettingsMenu {
 
     /** The bar's modules: order, and which show. */
     private Dialog barModules() {
-        boolean[] changed = {false};
         Theme t = activity.theme;
         Tui w = window("Bar modules");
-        w.note("Tap to show or hide, drag \u2261 to move. The first sits on the left, the rest on the right. "
-                + "Camera and mic show only while in use; hold volume or brightness and slide sideways.");
+        w.note("Tap to show or hide, drag \u2261 to move: the bar changes as you do. The first sits "
+                + "on the left. Camera and mic show only while in use.");
         w.arrange(new Tui.Order() {
             @Override public List<String> keys() { return new ArrayList<>(Tray.order(t)); }
             @Override public String name(String key) { return (Tray.on(t, key) ? "[x] " : "[ ] ") + key; }
@@ -865,35 +868,41 @@ final class SettingsMenu {
                 Pins order = Pins.order(t.prefs.getString("barOrder", ""), Tray.MODULES);
                 order.move(key, by);
                 t.prefs.edit().putString("barOrder", order.save()).apply();
-                changed[0] = true;
+                activity.redrawBar();
             }
             @Override public void tap(String key) {
                 t.prefs.edit().putBoolean("bar:" + key, !Tray.on(t, key)).apply();
-                changed[0] = true;
+                activity.redrawBar();
             }
+        });
+        boolean across = t.prefs.getString("sliderAxis", "vertical").equals("horizontal");
+        w.item("volume, brightness: slide " + (across ? "sideways" : "up / down"), () -> {
+            t.prefs.edit().putString("sliderAxis", across ? "vertical" : "horizontal").apply();
+            open(barModules());
         });
         String show = t.prefs.getString("weatherShow", "icon");
         String[] shows = {"icon", "both", "temp"};
         w.item("weather ........ " + (show.equals("both") ? "Icon + temp" : Palette.title(show)), () -> {
-            changed[0] = false;
             int at = Arrays.asList(shows).indexOf(show);
             t.prefs.edit().putString("weatherShow", shows[(at + 1) % shows.length]).apply();
-            apply("bar");
+            activity.redrawBar();
+            open(barModules());
         });
         boolean f = t.prefs.getString("weatherUnit", "C").equals("F");
         w.item("degrees ........ " + (f ? "\u00b0F" : "\u00b0C"), () -> {
-            changed[0] = false;
             t.prefs.edit().putString("weatherUnit", f ? "C" : "F").apply();
-            apply("bar");
+            activity.redrawBar();
+            open(barModules());
         });
         boolean words = t.prefs.getBoolean("barText", false);
         w.item("battery % ...... " + (words ? "Shown" : "Hidden"), () -> {
-            changed[0] = false;
             t.prefs.edit().putBoolean("barText", !words).apply();
-            apply("bar");
+            activity.redrawBar();
+            open(barModules());
         });
         if (Tray.on(t, "weather")) w.again("weather place >", activity::askPlace);
-        return lasting(w, changed, "layout", activity.currentSpace());
+        w.item("< back", () -> open(layoutLook()));
+        return w.show();
     }
 
     private Dialog appIcons() {
@@ -975,8 +984,8 @@ final class SettingsMenu {
     }
 
     private Dialog keep(String next) {
-        Tui w = window("Save your colours?");
-        w.note("You changed colours and have not saved them.");
+        Tui w = window("Save your colors?");
+        w.note("You changed colors and have not saved them.");
         w.item("save them first >", () -> open(saveAs(saved().nextName(), next)));
         w.item("discard and switch", () -> use(next));
         w.item("< back", () -> open(themes()));
@@ -1036,35 +1045,43 @@ final class SettingsMenu {
     }
 
     private Dialog colours() {
-        Tui w = window("Colours");
+        Theme t = activity.theme;
+        boolean[] changed = {false};
+        Tui w = window("Colors");
         for (int i = 0; i < Palette.ROLES.length; i++) {
             int role = i;
-            String value = Palette.hex(activity.theme.colour(role));
-            w.item(Palette.ROLES[role] + ": " + value, () -> open(pick(role)));
+            w.item(Palette.ROLES[role] + "  " + Palette.hex(t.colour(role)), () -> open(pick(role)));
         }
-        if (activity.theme.modified()) {
+        w.stepper("widget background opacity %",
+                t.prefs.getInt("fillAlpha", t.prefs.getString("backing", "").equals("frame") ? 60 : 78),
+                5, 0, 100, value -> {
+                    t.prefs.edit().putInt("fillAlpha", value).apply();
+                    changed[0] = true;
+                });
+        w.item("solid wallpaper  " + Palette.hex(Wallpaper.solid(t)), () -> open(solid()));
+        if (t.modified()) {
             w.item("save as theme >", () -> open(saveAs(saved().nextName(), null)));
         } else {
-            w.note("Change a colour to save your own theme.");
+            w.note("Change a color to save your own theme.");
         }
-        w.item("< back", this::up);
-        return w.show();
+        return lasting(w, changed, activity.viaLook ? "look" : activity.viaHomeMenu ? "home" : "main",
+                activity.currentSpace());
     }
 
     private Dialog pick(int role) {
         Tui w = window(Palette.title(Palette.ROLES[role]));
         Picker picker = new Picker(activity, activity.theme, role);
         w.view(picker);
-        w.primary("use this colour", () -> {
+        w.primary("use this color", () -> {
             activity.theme.prefs.edit().putInt("colour" + role, picker.colour()).apply();
-            apply("colours");
+            apply("colors");
         });
         w.item("< back", () -> open(colours()));
         return w.show();
     }
 
     private Dialog lineColour() {
-        Tui w = window("Line colour");
+        Tui w = window("Line color");
         Picker picker = new Picker(activity, activity.theme, 3, activity.theme.frame);
         w.view(picker);
         if (activity.theme.prefs.contains("lineColour")) {
@@ -1073,7 +1090,7 @@ final class SettingsMenu {
                 apply("lines");
             });
         }
-        w.primary("use this colour", () -> {
+        w.primary("use this color", () -> {
             activity.theme.prefs.edit().putInt("lineColour", picker.colour()).apply();
             apply("lines");
         });
@@ -1092,9 +1109,9 @@ final class SettingsMenu {
                 toast("No file picker on this phone");
             }
         });
-        w.item("solid colour >", () -> open(solid()));
+        w.item("solid color >", () -> open(solid()));
         if (Wallpaper.file(activity).exists()) {
-            w.item("colours from the picture", () -> {
+            w.item("colors from the picture", () -> {
                 if (activity.theme.modified()) open(replaceColours());
                 else fromPicture();
             });
@@ -1122,13 +1139,13 @@ final class SettingsMenu {
         SharedPreferences.Editor edit = activity.theme.prefs.edit();
         for (int i = 0; i < colours.length; i++) edit.putInt("colour" + i, colours[i]);
         edit.apply();
-        toast("Keep them with Colours > Save as theme");
+        toast("Keep them with Colors > Save as theme");
         apply("wallpaper");
     }
 
     private Dialog replaceColours() {
-        Tui w = window("Replace your colours?");
-        w.note("You have changed colours that are not saved.");
+        Tui w = window("Replace your colors?");
+        w.note("You have changed colors that are not saved.");
         w.item("save them first >", () -> open(saveAs(saved().nextName(), null)));
         w.item("replace them", this::fromPicture);
         w.item("< back", () -> open(wallpaper()));
@@ -1147,13 +1164,13 @@ final class SettingsMenu {
         SeekBar bar = new SeekBar(activity, ends[0], ends[1]);
         bar.live = true;
         int now = t.prefs.getInt("shade", 40);
-        label.setText("Shade " + now + "%");
+        label.setText("Darken picture " + now + "%");
         bar.show(now / 90f);
         bar.listener = fraction -> {
             int value = Math.round(fraction * 90);
             if (value == t.prefs.getInt("shade", 40)) return;
             t.prefs.edit().putInt("shade", value).apply();
-            label.setText("Shade " + value + "%");
+            label.setText("Darken picture " + value + "%");
             activity.paintWindow(); // preview behind the window
         };
         w.view(label);
@@ -1164,10 +1181,10 @@ final class SettingsMenu {
     }
 
     private Dialog solid() {
-        Tui w = window("Solid colour");
+        Tui w = window("Solid color");
         Picker picker = new Picker(activity, activity.theme, 0, Wallpaper.solid(activity.theme));
         w.view(picker);
-        w.primary("use this colour", () -> {
+        w.primary("use this color", () -> {
             if (Wallpaper.file(activity).exists() && !Wallpaper.file(activity).delete()) {
                 toast("Could not remove the picture");
             }
@@ -1205,7 +1222,7 @@ final class SettingsMenu {
             case "backing": open(choose("backing", "Text style", Theme.BACKINGS)); break;
             case "icons": open(appIcons()); break;
             case "widget": open(widgetSettings(space)); break;
-            case "colours": open(colours()); break;
+            case "colors": open(colours()); break;
             case "wallpaper": open(wallpaper()); break;
             default: open(main());
         }

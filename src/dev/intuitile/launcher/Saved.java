@@ -3,7 +3,7 @@ package dev.intuitile.launcher;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The user's own themes, as text: one "name<TAB>colour colour ..." per line. */
+/** The user's own themes, as text: one "name<TAB>color color ..." per line. */
 final class Saved {
     private final List<String> names = new ArrayList<>();
     private final List<int[]> colours = new ArrayList<>();

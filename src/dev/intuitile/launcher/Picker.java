@@ -47,7 +47,7 @@ final class Picker extends LinearLayout {
         hex.setTextSize(16);
         hex.setTextColor(theme.fg);
         hex.setSingleLine(true);
-        hex.setContentDescription("Hex colour");
+        hex.setContentDescription("Hex color");
         hex.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE
                 | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         hex.addTextChangedListener(new android.text.TextWatcher() {

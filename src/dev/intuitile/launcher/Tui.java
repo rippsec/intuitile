@@ -49,6 +49,9 @@ final class Tui {
     /** Stays below the rows, however far they scroll. */
     private final LinearLayout footer;
     private TextView backButton;
+    private final LinearLayout header;
+    /** Rows of the open section, drawn as branches of a tree. */
+    private java.util.List<TextView> branch;
 
     Tui(Context c, Theme theme, String title) {
         context = c;
@@ -69,6 +72,10 @@ final class Tui {
         frame.addView(bar, new LinearLayout.LayoutParams(-1, -2));
         // breathing room, so the first row is easy to hit
         frame.addView(new View(c), new LinearLayout.LayoutParams(-1, theme.dp(12)));
+        // stays above the rows, however far they scroll
+        header = new LinearLayout(c);
+        header.setOrientation(LinearLayout.VERTICAL);
+        frame.addView(header, new LinearLayout.LayoutParams(-1, -2));
 
         rows = new LinearLayout(c);
         rows.setOrientation(LinearLayout.VERTICAL);
@@ -114,7 +121,7 @@ final class Tui {
             dialog.dismiss();
             command.run();
         });
-        rows.addView(row, 0, new LinearLayout.LayoutParams(-1, -2));
+        header.addView(row, new LinearLayout.LayoutParams(-1, -2));
         return this;
     }
 
@@ -179,9 +186,27 @@ final class Tui {
         return view(row);
     }
 
+    /** The rows that follow belong to the section above them, until endBranch. */
+    Tui branch() {
+        endBranch();
+        branch = new java.util.ArrayList<>();
+        return this;
+    }
+
+    Tui endBranch() {
+        if (branch == null) return this;
+        for (int i = 0; i < branch.size(); i++) {
+            TextView row = branch.get(i);
+            row.setText((i == branch.size() - 1 ? "  \u2514\u2500 " : "  \u251c\u2500 ") + row.getText());
+        }
+        branch = null;
+        return this;
+    }
+
     /** An item whose text is the user's own: shown as typed. */
     Tui exact(String text, Runnable command) {
         TextView row = label(text, theme.fg);
+        if (branch != null) branch.add(row);
         row.setBackground(theme.pressable());
         row.setOnClickListener(v -> {
             dialog.dismiss();
@@ -309,6 +334,7 @@ final class Tui {
     /** A row that acts and leaves the window open. */
     Tui again(String text, Runnable command) {
         TextView row = label(Palette.title(text), theme.fg);
+        if (branch != null) branch.add(row);
         row.setBackground(theme.pressable());
         row.setOnClickListener(v -> command.run());
         rows.addView(row, new LinearLayout.LayoutParams(-1, -2));
@@ -335,6 +361,7 @@ final class Tui {
     }
 
     Dialog show() {
+        endBranch();
         if (backButton == null) back(() -> {}); // nothing before it: back closes
         // Android's Back goes one level up, as "< Back" does, instead of closing all
         dialog.setOnKeyListener((d, key, event) -> {

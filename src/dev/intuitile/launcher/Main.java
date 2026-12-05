@@ -166,6 +166,9 @@ public final class Main extends Activity {
     private HorizontalScrollView noticeRow;
     private LinearLayout barIcons;
     private HorizontalScrollView barRow;
+    /** For changing gaps live. */
+    private final List<LinearLayout> widgetPages = new ArrayList<>();
+    private final List<View> tiledPages = new ArrayList<>();
     private TextView dots;
 
     private final LauncherApps.Callback packages = new LauncherApps.Callback() {
@@ -199,22 +202,14 @@ public final class Main extends Activity {
         // in fullscreen it replaces Android's status bar; otherwise it can sit below it
         boolean bar = theme.prefs.getBoolean("barLine", true);
         if (fullscreen || bar || theme.prefs.getBoolean("statusLine", false)) {
-            tray = new Tray(this, theme);
+            tray = newTray(bar);
             LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, dp(32));
             if (bar) {
                 // a boxed bar as wide as the widgets, the same over every space
                 size.height = dp(36);
                 size.leftMargin = size.rightMargin = theme.gap("gapSides");
                 size.topMargin = theme.gap("gapTop");
-                GradientDrawable box = new GradientDrawable();
-                box.setStroke(theme.stroke, theme.frame);
-                box.setColor((theme.bg & 0x00ffffff) | 0xc8000000);
-                tray.setBackground(box);
             }
-            tray.setOnLongClickListener(v -> {
-                new SettingsMenu(this).show("bar");
-                return true;
-            });
             root.addView(tray, size);
             // the star shows a second row with the apps' icons, only when tapped
             barIcons = new LinearLayout(this);
@@ -222,17 +217,12 @@ public final class Main extends Activity {
             barRow = iconRow(barIcons);
             GradientDrawable under = new GradientDrawable();
             under.setStroke(theme.stroke, theme.frame);
-            under.setColor((theme.bg & 0x00ffffff) | 0xc8000000);
+            under.setColor(theme.fill());
             barRow.setBackground(under);
             LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(-1, -2);
             second.leftMargin = second.rightMargin = size.leftMargin;
             second.topMargin = dp(4);
             root.addView(barRow, second);
-            tray.onSettings = () -> new SettingsMenu(this).show("main");
-            tray.onStar = () -> {
-                barRow.setVisibility(barRow.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
-                drawNoticeIcons();
-            };
         }
         // the strip above the bar is often too thin to aim at an empty spot: holding it works too
         root.setOnLongClickListener(v -> {
@@ -332,6 +322,8 @@ public final class Main extends Activity {
     private void buildPages() {
         web = null;
         tiles.clear();
+        widgetPages.clear();
+        tiledPages.clear();
         homeNotices = null;
         nextAlarm = null;
         noticeIcons = null;
@@ -549,6 +541,7 @@ public final class Main extends Activity {
     /** A blank space filled with its widgets, in order. */
     private View widgetPage(Layout.Space space) {
         LinearLayout page = column();
+        widgetPages.add(page);
         page.setPadding(theme.gap("gapSides"), theme.gap("gapTop"),
                 theme.gap("gapSides"), theme.gap("gapBottom"));
         // a long press on empty space: rows and buttons keep their own
@@ -580,6 +573,57 @@ public final class Main extends Activity {
         scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(page);
         return scroll;
+    }
+
+    private Tray newTray(boolean bar) {
+        Tray t = new Tray(this, theme);
+        if (bar) {
+            GradientDrawable box = new GradientDrawable();
+            box.setStroke(theme.stroke, theme.frame);
+            box.setColor(theme.fill());
+            t.setBackground(box);
+        }
+        t.setOnLongClickListener(v -> {
+            new SettingsMenu(this).show("bar");
+            return true;
+        });
+        t.onSettings = () -> new SettingsMenu(this).show("main");
+        t.onStar = () -> {
+            barRow.setVisibility(barRow.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+            drawNoticeIcons();
+        };
+        return t;
+    }
+
+    /** Builds the bar again in place: its modules change while their window is open. */
+    void redrawBar() {
+        if (tray == null) return;
+        ViewGroup parent = (ViewGroup) tray.getParent();
+        int at = parent.indexOfChild(tray);
+        ViewGroup.LayoutParams size = tray.getLayoutParams();
+        tray.stop();
+        parent.removeView(tray);
+        tray = newTray(theme.prefs.getBoolean("barLine", true));
+        parent.addView(tray, at, size);
+        tray.start();
+        tray.unread(unread(null).size());
+    }
+
+    /** Gaps changed: spaces, tiled pages and the bar follow at once. */
+    void applyGaps() {
+        int sides = theme.gap("gapSides"), top = theme.gap("gapTop"), bottom = theme.gap("gapBottom");
+        for (LinearLayout page : widgetPages) {
+            page.setPadding(sides, top, sides, bottom);
+            spaceOut(page);
+        }
+        for (View around : tiledPages) around.setPadding(sides, top, sides, bottom);
+        for (View row : new View[] {tray, barRow}) {
+            if (row == null || !theme.prefs.getBoolean("barLine", true)) continue;
+            ViewGroup.MarginLayoutParams p = (ViewGroup.MarginLayoutParams) row.getLayoutParams();
+            p.leftMargin = p.rightMargin = sides;
+            row.setLayoutParams(p);
+        }
+        getWindow().getDecorView().requestApplyInsets(); // the bar's distance from the top
     }
 
     /** One gap between neighbours; when filling, the last widget takes what is left. */
@@ -952,7 +996,7 @@ public final class Main extends Activity {
         pinned.setDividerDrawable(divider);
         GradientDrawable box = new GradientDrawable();
         if (theme.prefs.getBoolean("pinnedFrame", true)) box.setStroke(theme.stroke, theme.frame);
-        if (theme.panel() != null) box.setColor((theme.bg & 0x00ffffff) | 0xc8000000);
+        if (theme.panel() != null) box.setColor(theme.fill());
         ScrollView scroll = new ScrollView(this) {
             @Override protected void onMeasure(int width, int height) {
                 int rows = theme.prefs.getInt("pinnedRows", 6);
@@ -1224,7 +1268,7 @@ public final class Main extends Activity {
     private void framed(LinearLayout page) {
         GradientDrawable frame = new GradientDrawable();
         frame.setStroke(theme.stroke, theme.frame);
-        frame.setColor(theme.scrim() != 0 ? theme.scrim() : (theme.bg & 0x00ffffff) | 0xc8000000);
+        frame.setColor(theme.fill());
         page.setBackground(frame);
         page.setPadding(theme.stroke, theme.stroke, theme.stroke, theme.stroke);
     }
@@ -1234,6 +1278,7 @@ public final class Main extends Activity {
         if (topLine != null) topLine.setVisibility(View.GONE);
         framed(page);
         FrameLayout around = new FrameLayout(this);
+        tiledPages.add(around);
         int side = theme.gap("gapSides"); // as wide as the widgets and the bar
         around.setPadding(side, theme.gap("gapTop"), side, theme.gap("gapBottom"));
         around.addView(page);

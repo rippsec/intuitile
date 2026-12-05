@@ -2,7 +2,7 @@ package dev.intuitile.launcher;
 
 /** Colour presets: background, text, dim text, lines. Kept free of Android classes. */
 final class Palette {
-    static final String[] ROLES = {"background", "text", "dim text", "lines"};
+    static final String[] ROLES = {"widget background", "text", "dim text", "accent"};
     static final String[] NAMES = {
             "bspwn", "turbo c", "phosphor", "amber", "paper", "iceberg", "hackthebox",
             "gruvbox", "nord", "dracula", "tokyo night", "catppuccin", "everforest",
