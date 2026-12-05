@@ -37,6 +37,30 @@ final class Tray extends LinearLayout {
     /** Tapping the star: shows which apps have something unread. */
     Runnable onStar, onSettings;
     private TextView volume, light, camera, mic;
+    private Level volumeLevel, lightLevel;
+
+    /** A thin upright bar showing a level from 0 to 1. */
+    private final class Level extends View {
+        float value;
+        Level(Context c) { super(c); }
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            android.graphics.Paint p = new android.graphics.Paint();
+            p.setColor(theme.press);
+            c.drawRect(0, 0, getWidth(), getHeight(), p);
+            p.setColor(volume != null && this == volumeLevel && muted() ? theme.dim : theme.fg);
+            c.drawRect(0, getHeight() * (1 - value), getWidth(), getHeight(), p);
+        }
+    }
+
+    private boolean muted() {
+        AudioManager a = audio();
+        return a.getStreamVolume(AudioManager.STREAM_MUSIC) == 0
+                || android.os.Build.VERSION.SDK_INT >= 23 && a.isStreamMute(AudioManager.STREAM_MUSIC);
+    }
+
+    private int red() {
+        return Palette.light(theme.bg) ? 0xffc62828 : 0xffff5f5f;
+    }
     private final java.util.Set<String> cameras = new java.util.HashSet<>();
     private android.hardware.camera2.CameraManager.AvailabilityCallback cameraWatch;
     private Object micWatch;
@@ -116,15 +140,13 @@ final class Tray extends LinearLayout {
             case "camera":
                 camera = icon(c);
                 camera.setText(Format.glyph(0xF0100));
-                camera.setContentDescription("Camera in use");
-                camera.setVisibility(GONE);
+                camera.setContentDescription("Camera");
                 return camera;
             case "mic":
                 if (android.os.Build.VERSION.SDK_INT < 24) return null;
                 mic = icon(c);
                 mic.setText(Format.glyph(0xF036C));
-                mic.setContentDescription("Microphone in use");
-                mic.setVisibility(GONE);
+                mic.setContentDescription("Microphone");
                 return mic;
             case "volume":
                 return control(c, volume = icon(c), true);
@@ -226,6 +248,13 @@ final class Tray extends LinearLayout {
         LinearLayout box = new LinearLayout(c);
         box.setGravity(Gravity.CENTER_VERTICAL);
         box.addView(icon);
+        Level level = new Level(c);
+        if (sound) volumeLevel = level;
+        else lightLevel = level;
+        LayoutParams thin = new LayoutParams(theme.dp(3), theme.dp(16));
+        thin.leftMargin = theme.dp(1);
+        thin.rightMargin = theme.dp(3);
+        box.addView(level, thin);
         TextView shown = style(new TextView(c));
         shown.setVisibility(GONE);
         box.addView(shown);
@@ -318,17 +347,18 @@ final class Tray extends LinearLayout {
             AudioManager.AudioRecordingCallback watch = new AudioManager.AudioRecordingCallback() {
                 @Override public void onRecordingConfigChanged(
                         List<android.media.AudioRecordingConfiguration> now) {
-                    mic.setVisibility(now.isEmpty() ? GONE : VISIBLE);
+                    mic.setTextColor(now.isEmpty() ? theme.fg : red());
                 }
             };
             micWatch = watch;
             audio().registerAudioRecordingCallback(watch, new android.os.Handler(android.os.Looper.getMainLooper()));
-            mic.setVisibility(audio().getActiveRecordingConfigurations().isEmpty() ? GONE : VISIBLE);
+            // red while an app records, plain otherwise
+            mic.setTextColor(audio().getActiveRecordingConfigurations().isEmpty() ? theme.fg : red());
         }
     }
 
     private void drawSensors() {
-        if (camera != null) camera.setVisibility(cameras.isEmpty() ? GONE : VISIBLE);
+        if (camera != null) camera.setTextColor(cameras.isEmpty() ? theme.fg : red());
     }
 
     void stop() {
@@ -378,19 +408,24 @@ final class Tray extends LinearLayout {
                     .getActiveNetworkInfo();
             boolean plane = Settings.Global.getInt(c.getContentResolver(),
                     Settings.Global.AIRPLANE_MODE_ON, 0) != 0;
-            network.setText(Format.glyph(plane ? 983069 : net == null || !net.isConnected() ? 984490
+            boolean offline = plane || net == null || !net.isConnected();
+            network.setText(Format.glyph(plane ? 983069 : offline ? 984490
                     : net.getType() == ConnectivityManager.TYPE_WIFI ? 984489 : 984226));
+            network.setTextColor(offline ? theme.dim : theme.fg);
         }
         if (volume != null) {
-            AudioManager a = audio();
-            boolean muted = android.os.Build.VERSION.SDK_INT >= 23 && a.isStreamMute(AudioManager.STREAM_MUSIC);
+            boolean off = muted();
             float v = level(true);
-            volume.setText(Format.glyph(muted || v == 0 ? 0xF0581 : v < 0.34f ? 0xF057F
-                    : v < 0.67f ? 0xF0580 : 0xF057E));
+            volume.setText(Format.glyph(off ? 0xF0581 : v < 0.34f ? 0xF057F : v < 0.67f ? 0xF0580 : 0xF057E));
+            volume.setTextColor(off ? theme.dim : theme.fg); // off is grey
+            volumeLevel.value = off ? 0 : v;
+            volumeLevel.invalidate();
         }
         if (light != null) {
             float b = level(false);
             light.setText(Format.glyph(adaptive() ? 0xF00E1 : b < 0.34f ? 0xF00DE : b < 0.67f ? 0xF00DF : 0xF00E0));
+            lightLevel.value = b;
+            lightLevel.invalidate();
         }
         if (batteryIcon != null) {
             batteryIcon.setText(battery < 0 ? "" : Format.batteryIcon(battery, plugged));

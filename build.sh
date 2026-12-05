@@ -10,7 +10,7 @@ JAR=$SDK/platforms/android-35/android.jar
 
 rm -rf build
 mkdir -p build/classes build/test build/dex
-javac -encoding UTF-8 -d build/test src/dev/intuitile/launcher/{Pins,Sort,Format,Palette,Marks,Symbols,Names,Saved,Pending,Web,Layout,Drawing,Backup,Pages,Find}.java test/*.java
+javac -encoding UTF-8 -d build/test src/dev/intuitile/launcher/{Pins,Sort,Format,Palette,Marks,Symbols,Names,Saved,Pending,Web,Layout,Drawing,Backup,Pages,Find,Hosts}.java test/*.java
 java -cp build/test dev.intuitile.launcher.PinsTest
 java -cp build/test dev.intuitile.launcher.SortTest
 java -cp build/test dev.intuitile.launcher.FormatTest
@@ -25,6 +25,7 @@ java -cp build/test dev.intuitile.launcher.LayoutTest
 java -cp build/test dev.intuitile.launcher.BackupTest
 java -cp build/test dev.intuitile.launcher.PagesTest
 java -cp build/test dev.intuitile.launcher.FindTest
+java -cp build/test dev.intuitile.launcher.HostsTest
 
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml -A assets -o build/unaligned.apk build/res.zip

@@ -26,13 +26,18 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   gap, so every space lines up, or sit *centred*.
 - **Apps tiled / work tiled** widgets: the app lists inside a space, filling it between the gaps; two in one
   space share it evenly. The keyboard opens when you swipe to them (if auto keyboard is on).
+- **Termux** widget: your saved connections (a name and a command such as `ssh user@host -p 22`); tap one to
+  open it in Termux. Termux's F-Droid or GitHub builds run it directly (allow it when asked, and set
+  `allow-external-apps = true` in Termux's `termux.properties`); the Play build takes no commands from other
+  apps, so the command is copied and Termux opened for you to paste. Connections stay on the phone and are
+  not exported.
 - **World clock** widget: the time in cities you pick from Android's own list (offline), with the weekday.
 - **Animations** are off by default (under *Look*): pages and windows appear at once.
 - Hold an empty spot and choose **Layout** for the static bar, tiled pages and gaps.
 - **Bar** (on by default): like polybar, a boxed line as wide as the widgets on every space, always below
   Android's status bar and the camera. Hold it to choose and order its modules: time, notifications `*`,
-  camera and microphone (shown only while an app uses them), ringer, network (tap for the network panel),
-  volume (tap to mute or unmute; hold and slide a little, up and down or sideways as chosen), brightness (hold and slide), weather
+  camera and microphone (red while an app uses them), ringer, network (tap for the network panel),
+  volume (with a level bar; tap to mute or unmute; hold and slide a little, up and down or sideways as chosen), brightness (hold and slide), weather
   (icon, icon and temperature, or temperature, in °C or °F), lamp, battery and a gear for the settings.
   The first sits on the left, the others on the right. Icons only unless you choose to show the battery %.
   Holding the thin strip above the bar opens the same menu as holding an empty spot. Tap the `*` for a second row with the

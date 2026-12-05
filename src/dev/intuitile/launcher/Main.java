@@ -859,6 +859,8 @@ public final class Main extends Activity {
                 tile.widget = name;
                 tiles.add(tile);
                 return drawerPage(tile);
+            case "termux":
+                return TermuxWidget.build(this, theme);
             case "world clock":
                 return WorldClock.build(this, theme);
             case "sketch":

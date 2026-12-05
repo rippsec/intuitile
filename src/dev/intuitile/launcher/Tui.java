@@ -74,6 +74,9 @@ final class Tui {
         TextView bar = label(title, theme.bg);
         bar.setGravity(Gravity.CENTER);
         bar.setSingleLine(true);
+        // room for [< | >] on both sides, so the title stays centred and clear of it
+        bar.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        bar.setPadding(theme.dp(88), theme.dp(4), theme.dp(88), theme.dp(4));
         top.addView(bar, new FrameLayout.LayoutParams(-1, -2));
         LinearLayout nav = new LinearLayout(c);
         android.graphics.drawable.GradientDrawable box = new android.graphics.drawable.GradientDrawable();
@@ -83,11 +86,13 @@ final class Tui {
         nextButton = arrow(0xF0142, "Forward");
         View split = new View(c);
         split.setBackgroundColor(theme.bg);
-        nav.addView(backButton, new LinearLayout.LayoutParams(theme.dp(38), -1));
-        nav.addView(split, new LinearLayout.LayoutParams(theme.dp(1), -1));
-        nav.addView(nextButton, new LinearLayout.LayoutParams(theme.dp(38), -1));
-        FrameLayout.LayoutParams right = new FrameLayout.LayoutParams(-2, -1, Gravity.RIGHT);
-        right.setMargins(0, theme.dp(5), theme.dp(5), theme.dp(5));
+        // fixed heights: a plain view told to match its parent fills the whole window
+        nav.addView(backButton, new LinearLayout.LayoutParams(theme.dp(38), theme.dp(30)));
+        nav.addView(split, new LinearLayout.LayoutParams(theme.dp(1), theme.dp(30)));
+        nav.addView(nextButton, new LinearLayout.LayoutParams(theme.dp(38), theme.dp(30)));
+        FrameLayout.LayoutParams right = new FrameLayout.LayoutParams(-2, -2,
+                Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        right.setMargins(0, 0, theme.dp(6), 0);
         top.addView(nav, right);
         backButton.setOnClickListener(v -> goBack());
         nextButton.setOnClickListener(v -> goForward());
@@ -478,6 +483,11 @@ final class Tui {
         ink.setColor(theme.dim);
         ink.setStrokeWidth(theme.dp(1));
         View v = new View(context) {
+            // as tall as the row once the row knows its height, never taller
+            @Override protected void onMeasure(int w, int h) {
+                setMeasuredDimension(theme.dp(30), MeasureSpec.getMode(h) == MeasureSpec.EXACTLY
+                        ? MeasureSpec.getSize(h) : 0);
+            }
             @Override protected void onDraw(Canvas c) {
                 float x = theme.dp(14), mid = getHeight() / 2f;
                 c.drawLine(x, 0, x, last ? mid : getHeight(), ink);

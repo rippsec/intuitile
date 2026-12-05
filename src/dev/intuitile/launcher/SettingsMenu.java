@@ -746,7 +746,7 @@ final class SettingsMenu {
     /** Whether the hold panel of this widget offers settings of its own. */
     static boolean hasSettings(String name) {
         return name.equals("clock") || name.equals("media")
-                || name.equals("pinned") || name.equals("world clock");
+                || name.equals("pinned") || name.equals("world clock") || name.equals("termux");
     }
 
     /** The settings that belong to one widget, reached by holding it. */
@@ -759,6 +759,18 @@ final class SettingsMenu {
                 toggle(w, "clockSeconds", "seconds", false, here);
                 toggle(w, "date", "date", true, here);
                 toggle(w, "nextAlarm", "next alarm", false, here);
+                break;
+            case "termux":
+                List<Hosts.Host> hosts = TermuxWidget.hosts(activity.theme);
+                for (int i = 0; i < hosts.size(); i++) {
+                    int at = i;
+                    w.exact(hosts.get(i).name + "  >", () -> open(host(at)));
+                }
+                w.item("[+] add a connection >", () -> open(hostName(-1, "")));
+                w.note(TermuxWidget.direct(activity)
+                        ? "Termux opens each one directly (allow it when asked)."
+                        : "This Termux takes no commands from other apps: the command is copied "
+                                + "and Termux opened, then paste it.");
                 break;
             case "world clock":
                 for (String zone : WorldClock.zones(activity.theme)) {
@@ -787,6 +799,64 @@ final class SettingsMenu {
                 toggle(w, "pinnedLines", "lines between apps", true, here);
         }
         w.item("< back", () -> activity.widgetPanel(name));
+        return w.show();
+    }
+
+    private void saveHosts(List<Hosts.Host> all) {
+        activity.theme.prefs.edit().putString("hosts", Hosts.save(all)).apply();
+    }
+
+    /** One saved connection: rename, change its command, or remove it. */
+    private Dialog host(int at) {
+        List<Hosts.Host> all = TermuxWidget.hosts(activity.theme);
+        if (at >= all.size()) return widgetSettings("termux");
+        Hosts.Host h = all.get(at);
+        Tui w = window(h.name);
+        w.item("name  " + h.name, () -> open(hostName(at, h.name)));
+        w.item("command  " + h.command, () -> open(hostCommand(at, h.name, h.command)));
+        w.item("[x] remove", () -> {
+            all.remove(at);
+            saveHosts(all);
+            apply("widget:termux");
+        });
+        w.item("< back", () -> open(widgetSettings("termux")));
+        return w.show();
+    }
+
+    /** at -1: a new connection, named first. */
+    private Dialog hostName(int at, String name) {
+        Tui w = window("Connection name");
+        w.input(name, "name, e.g. laptop", typed -> {
+            List<Hosts.Host> all = TermuxWidget.hosts(activity.theme);
+            if (at < 0) {
+                open(hostCommand(-1, typed, "ssh user@host -p 22"));
+            } else if (Hosts.valid(typed, all.get(at).command)) {
+                all.set(at, new Hosts.Host(typed, all.get(at).command));
+                saveHosts(all);
+                apply("widget:termux");
+            } else {
+                toast("A name on one line, up to 40 characters");
+            }
+        });
+        w.item("< back", () -> open(at < 0 ? widgetSettings("termux") : host(at)));
+        return w.show();
+    }
+
+    private Dialog hostCommand(int at, String name, String command) {
+        Tui w = window(name + ": command");
+        w.note("Run in Termux, e.g. ssh user@host -p 22 or mosh user@host.");
+        w.input(command, "ssh user@host", typed -> {
+            if (!Hosts.valid(name, typed)) {
+                toast("A command on one line, up to 300 characters");
+                return;
+            }
+            List<Hosts.Host> all = TermuxWidget.hosts(activity.theme);
+            if (at < 0) all.add(new Hosts.Host(name, typed));
+            else all.set(at, new Hosts.Host(name, typed));
+            saveHosts(all);
+            apply("widget:termux");
+        });
+        w.item("< back", () -> open(at < 0 ? widgetSettings("termux") : host(at)));
         return w.show();
     }
 
@@ -864,7 +934,7 @@ final class SettingsMenu {
         Theme t = activity.theme;
         Tui w = window("Bar modules");
         w.note("Tap to show or hide, drag \u2261 to move: the bar changes as you do. The first sits "
-                + "on the left. Camera and mic show only while in use.");
+                + "on the left. Camera and mic turn red while an app uses them.");
         w.arrange(new Tui.Order() {
             @Override public List<String> keys() { return new ArrayList<>(Tray.order(t)); }
             @Override public String name(String key) { return (Tray.on(t, key) ? "[x] " : "[ ] ") + key; }
