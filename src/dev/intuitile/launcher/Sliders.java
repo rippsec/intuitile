@@ -89,6 +89,35 @@ final class Sliders extends LinearLayout {
         brightness.show((float) Math.sqrt(Math.min(1.0, (double) now / top())));
     }
 
+    /** Asks for "modify system settings" if it is missing; false until it is given. */
+    static boolean mayWrite(Context c) {
+        if (Build.VERSION.SDK_INT < 23 || Settings.System.canWrite(c)) return true;
+        Toast.makeText(c, "Allow intuitile-launcher to modify system settings to change brightness",
+                Toast.LENGTH_LONG).show();
+        try {
+            c.startActivity(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                    Uri.parse("package:" + c.getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(c, "Cannot open it: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+        return false;
+    }
+
+    /** 0 to 1, squared into the scale as the slider is. */
+    static float brightness(Context c) {
+        int now = Settings.System.getInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, top() / 2);
+        return (float) Math.sqrt(Math.min(1.0, (double) now / top()));
+    }
+
+    static void setBrightness(Context c, float fraction) {
+        if (!mayWrite(c)) return;
+        // adaptive brightness would undo the change at once
+        Settings.System.putInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE,
+                Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL);
+        Settings.System.putInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS,
+                Math.max(1, Math.round(fraction * fraction * top())));
+    }
+
     private void setBrightness(float fraction) {
         Context c = getContext();
         if (Build.VERSION.SDK_INT >= 23 && !Settings.System.canWrite(c)) {

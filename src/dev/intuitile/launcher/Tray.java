@@ -23,8 +23,8 @@ import java.util.List;
  * on the left, the others on the right. Weather and lamp are the status row's.
  */
 final class Tray extends LinearLayout {
-    static final String[] MODULES =
-            {"time", "notifications", "ringer", "network", "weather", "lamp", "battery"};
+    static final String[] MODULES = {"time", "notifications", "camera", "mic", "ringer", "network",
+            "volume", "brightness", "weather", "lamp", "battery", "settings"};
 
     private final Theme theme;
     private TextView ringer, network, batteryIcon, percent, star;
@@ -35,7 +35,15 @@ final class Tray extends LinearLayout {
     private boolean plugged, listening;
     private int unread;
     /** Tapping the star: shows which apps have something unread. */
-    Runnable onStar;
+    Runnable onStar, onSettings;
+    private TextView volume, light, camera, mic;
+    private final java.util.Set<String> cameras = new java.util.HashSet<>();
+    private android.hardware.camera2.CameraManager.AvailabilityCallback cameraWatch;
+    private Object micWatch;
+    private final android.database.ContentObserver brightnessWatch =
+            new android.database.ContentObserver(new android.os.Handler(android.os.Looper.getMainLooper())) {
+                @Override public void onChange(boolean self) { draw(); }
+            };
     private final boolean text;
 
     private final BroadcastReceiver changes = new BroadcastReceiver() {
@@ -91,7 +99,35 @@ final class Tray extends LinearLayout {
             case "ringer":
                 return ringer = icon(c);
             case "network":
-                return network = icon(c);
+                network = icon(c);
+                network.setContentDescription("Network settings");
+                network.setOnClickListener(v -> open(android.os.Build.VERSION.SDK_INT >= 29
+                        ? new Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
+                        : new Intent(Settings.ACTION_WIRELESS_SETTINGS)));
+                return network;
+            case "settings":
+                TextView gear = icon(c);
+                gear.setText(Format.glyph(0xF0493));
+                gear.setContentDescription("Launcher settings");
+                gear.setOnClickListener(v -> { if (onSettings != null) onSettings.run(); });
+                return gear;
+            case "camera":
+                camera = icon(c);
+                camera.setText(Format.glyph(0xF0100));
+                camera.setContentDescription("Camera in use");
+                camera.setVisibility(GONE);
+                return camera;
+            case "mic":
+                if (android.os.Build.VERSION.SDK_INT < 24) return null;
+                mic = icon(c);
+                mic.setText(Format.glyph(0xF036C));
+                mic.setContentDescription("Microphone in use");
+                mic.setVisibility(GONE);
+                return mic;
+            case "volume":
+                return control(c, volume = icon(c), true);
+            case "brightness":
+                return control(c, light = icon(c), false);
             case "battery":
                 LinearLayout box = new LinearLayout(c);
                 box.setGravity(Gravity.CENTER_VERTICAL);
@@ -102,7 +138,7 @@ final class Tray extends LinearLayout {
             case "weather":
             case "lamp":
                 if (module.equals("lamp") && !Lamp.available(c)) return null;
-                StatusRow row = new StatusRow(c, theme, Collections.singletonList(module), !text);
+                StatusRow row = new StatusRow(c, theme, Collections.singletonList(module));
                 rows.add(row);
                 if (module.equals("weather")) weather = row;
                 return row;
@@ -111,23 +147,177 @@ final class Tray extends LinearLayout {
         }
     }
 
+    private void open(Intent i) {
+        try {
+            getContext().startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (android.content.ActivityNotFoundException e) {
+            android.widget.Toast.makeText(getContext(), "Cannot open it: " + e.getMessage(),
+                    android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private AudioManager audio() {
+        return (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+    }
+
+    private float level(boolean sound) {
+        if (!sound) return Sliders.brightness(getContext());
+        AudioManager a = audio();
+        return (float) a.getStreamVolume(AudioManager.STREAM_MUSIC)
+                / Math.max(1, a.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+    }
+
+    private void set(boolean sound, float f) {
+        if (!sound) {
+            Sliders.setBrightness(getContext(), Math.max(0.02f, f));
+            return;
+        }
+        AudioManager a = audio();
+        a.setStreamVolume(AudioManager.STREAM_MUSIC,
+                Math.round(f * a.getStreamMaxVolume(AudioManager.STREAM_MUSIC)), 0);
+    }
+
+    /** Volume mutes or unmutes; brightness switches adaptive on or off. */
+    private void tap(boolean sound) {
+        Context c = getContext();
+        if (sound) {
+            AudioManager a = audio();
+            if (android.os.Build.VERSION.SDK_INT >= 23) {
+                a.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, 0);
+            } else {
+                a.setStreamMute(AudioManager.STREAM_MUSIC, a.getStreamVolume(AudioManager.STREAM_MUSIC) > 0);
+            }
+        } else if (Sliders.mayWrite(c)) {
+            boolean auto = adaptive();
+            Settings.System.putInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE,
+                    auto ? Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                            : Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC);
+        }
+        draw();
+    }
+
+    private boolean adaptive() {
+        return Settings.System.getInt(getContext().getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE,
+                0) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC;
+    }
+
+    /** Tap for one thing; hold, then slide up or down to change the level. */
+    private View control(Context c, TextView icon, boolean sound) {
+        LinearLayout box = new LinearLayout(c);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.addView(icon);
+        TextView shown = style(new TextView(c));
+        shown.setVisibility(GONE);
+        box.addView(shown);
+        box.setContentDescription(sound ? "Volume: tap to mute, hold and slide to change"
+                : "Brightness: tap for adaptive, hold and slide to change");
+        int slop = android.view.ViewConfiguration.get(c).getScaledTouchSlop();
+        float[] from = new float[2];
+        boolean[] held = {false};
+        Runnable hold = () -> {
+            held[0] = true;
+            box.getParent().requestDisallowInterceptTouchEvent(true);
+            box.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+            from[1] = level(sound);
+            shown.setText(Math.round(from[1] * 100) + "%");
+            shown.setVisibility(VISIBLE);
+        };
+        box.setOnTouchListener((v, e) -> {
+            switch (e.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    from[0] = e.getRawY();
+                    held[0] = false;
+                    box.postDelayed(hold, android.view.ViewConfiguration.getLongPressTimeout());
+                    return true;
+                case android.view.MotionEvent.ACTION_MOVE:
+                    if (!held[0]) {
+                        if (Math.abs(e.getRawY() - from[0]) > slop) box.removeCallbacks(hold);
+                        return true;
+                    }
+                    // a finger's sweep of about two widgets' height covers the whole range
+                    float f = Math.max(0, Math.min(1, from[1] + (from[0] - e.getRawY()) / theme.dp(240)));
+                    set(sound, f);
+                    shown.setText(Math.round(f * 100) + "%");
+                    draw();
+                    return true;
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    box.removeCallbacks(hold);
+                    if (!held[0] && e.getActionMasked() == android.view.MotionEvent.ACTION_UP
+                            && Math.abs(e.getRawY() - from[0]) <= slop) {
+                        tap(sound);
+                    }
+                    held[0] = false;
+                    shown.setVisibility(GONE);
+                    return true;
+                default:
+                    return true;
+            }
+        });
+        return box;
+    }
+
     void start() {
         IntentFilter f = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
         f.addAction(ConnectivityManager.CONNECTIVITY_ACTION);
         f.addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED);
         f.addAction(AudioManager.RINGER_MODE_CHANGED_ACTION);
+        f.addAction("android.media.VOLUME_CHANGED_ACTION"); // not public, but sent by every phone
         // the battery state is sticky: it is handed back right away
         Intent now = getContext().registerReceiver(changes, f);
         listening = true;
         if (now != null && Intent.ACTION_BATTERY_CHANGED.equals(now.getAction())) read(now);
         draw();
         for (StatusRow r : rows) r.start();
+        Context c = getContext();
+        if (light != null) {
+            c.getContentResolver().registerContentObserver(
+                    Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS), false, brightnessWatch);
+            c.getContentResolver().registerContentObserver(
+                    Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS_MODE), false, brightnessWatch);
+        }
+        if (camera != null) {
+            // a camera that is "unavailable" is one some app has open
+            cameraWatch = new android.hardware.camera2.CameraManager.AvailabilityCallback() {
+                @Override public void onCameraAvailable(String id) { cameras.remove(id); drawSensors(); }
+                @Override public void onCameraUnavailable(String id) { cameras.add(id); drawSensors(); }
+            };
+            ((android.hardware.camera2.CameraManager) c.getSystemService(Context.CAMERA_SERVICE))
+                    .registerAvailabilityCallback(cameraWatch, new android.os.Handler(android.os.Looper.getMainLooper()));
+        }
+        if (mic != null && android.os.Build.VERSION.SDK_INT >= 24) {
+            AudioManager.AudioRecordingCallback watch = new AudioManager.AudioRecordingCallback() {
+                @Override public void onRecordingConfigChanged(
+                        List<android.media.AudioRecordingConfiguration> now) {
+                    mic.setVisibility(now.isEmpty() ? GONE : VISIBLE);
+                }
+            };
+            micWatch = watch;
+            audio().registerAudioRecordingCallback(watch, new android.os.Handler(android.os.Looper.getMainLooper()));
+            mic.setVisibility(audio().getActiveRecordingConfigurations().isEmpty() ? GONE : VISIBLE);
+        }
+    }
+
+    private void drawSensors() {
+        if (camera != null) camera.setVisibility(cameras.isEmpty() ? GONE : VISIBLE);
     }
 
     void stop() {
         if (listening) getContext().unregisterReceiver(changes);
         listening = false;
         for (StatusRow r : rows) r.stop();
+        Context c = getContext();
+        if (light != null) c.getContentResolver().unregisterContentObserver(brightnessWatch);
+        if (cameraWatch != null) {
+            ((android.hardware.camera2.CameraManager) c.getSystemService(Context.CAMERA_SERVICE))
+                    .unregisterAvailabilityCallback(cameraWatch);
+            cameraWatch = null;
+            cameras.clear();
+        }
+        if (micWatch != null && android.os.Build.VERSION.SDK_INT >= 24) {
+            audio().unregisterAudioRecordingCallback((AudioManager.AudioRecordingCallback) micWatch);
+            micWatch = null;
+        }
     }
 
     void unread(int apps) {
@@ -161,6 +351,17 @@ final class Tray extends LinearLayout {
                     Settings.Global.AIRPLANE_MODE_ON, 0) != 0;
             network.setText(Format.glyph(plane ? 983069 : net == null || !net.isConnected() ? 984490
                     : net.getType() == ConnectivityManager.TYPE_WIFI ? 984489 : 984226));
+        }
+        if (volume != null) {
+            AudioManager a = audio();
+            boolean muted = android.os.Build.VERSION.SDK_INT >= 23 && a.isStreamMute(AudioManager.STREAM_MUSIC);
+            float v = level(true);
+            volume.setText(Format.glyph(muted || v == 0 ? 0xF0581 : v < 0.34f ? 0xF057F
+                    : v < 0.67f ? 0xF0580 : 0xF057E));
+        }
+        if (light != null) {
+            float b = level(false);
+            light.setText(Format.glyph(adaptive() ? 0xF00E1 : b < 0.34f ? 0xF00DE : b < 0.67f ? 0xF00DF : 0xF00E0));
         }
         if (batteryIcon != null) {
             batteryIcon.setText(battery < 0 ? "" : Format.batteryIcon(battery, plugged));

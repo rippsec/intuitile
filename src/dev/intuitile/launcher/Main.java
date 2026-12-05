@@ -228,11 +228,17 @@ public final class Main extends Activity {
             second.leftMargin = second.rightMargin = size.leftMargin;
             second.topMargin = dp(4);
             root.addView(barRow, second);
+            tray.onSettings = () -> new SettingsMenu(this).show("main");
             tray.onStar = () -> {
                 barRow.setVisibility(barRow.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
                 drawNoticeIcons();
             };
         }
+        // the strip above the bar is often too thin to aim at an empty spot: holding it works too
+        root.setOnLongClickListener(v -> {
+            new SettingsMenu(this).show("home");
+            return true;
+        });
         if (fullscreen) hideUnderAndroids();
         pager = new Pager(this);
         pager.animate = theme.animations;

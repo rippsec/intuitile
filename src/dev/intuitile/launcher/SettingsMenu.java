@@ -855,7 +855,8 @@ final class SettingsMenu {
         boolean[] changed = {false};
         Theme t = activity.theme;
         Tui w = window("Bar modules");
-        w.note("Tap to show or hide. The first sits on the left, the rest on the right.");
+        w.note("Tap to show or hide, drag \u2261 to move. The first sits on the left, the rest on the right. "
+                + "Camera and mic show only while in use; hold volume or brightness and slide.");
         w.arrange(new Tui.Order() {
             @Override public List<String> keys() { return new ArrayList<>(Tray.order(t)); }
             @Override public String name(String key) { return (Tray.on(t, key) ? "[x] " : "[ ] ") + key; }
@@ -870,8 +871,22 @@ final class SettingsMenu {
                 changed[0] = true;
             }
         });
+        String show = t.prefs.getString("weatherShow", "icon");
+        String[] shows = {"icon", "both", "temp"};
+        w.item("weather ........ " + (show.equals("both") ? "Icon + temp" : Palette.title(show)), () -> {
+            changed[0] = false;
+            int at = Arrays.asList(shows).indexOf(show);
+            t.prefs.edit().putString("weatherShow", shows[(at + 1) % shows.length]).apply();
+            apply("bar");
+        });
+        boolean f = t.prefs.getString("weatherUnit", "C").equals("F");
+        w.item("degrees ........ " + (f ? "\u00b0F" : "\u00b0C"), () -> {
+            changed[0] = false;
+            t.prefs.edit().putString("weatherUnit", f ? "C" : "F").apply();
+            apply("bar");
+        });
         boolean words = t.prefs.getBoolean("barText", false);
-        w.item("battery %, degrees  " + (words ? "Shown" : "Icons only"), () -> {
+        w.item("battery % ...... " + (words ? "Shown" : "Hidden"), () -> {
             changed[0] = false;
             t.prefs.edit().putBoolean("barText", !words).apply();
             apply("bar");

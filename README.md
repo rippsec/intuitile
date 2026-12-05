@@ -30,8 +30,11 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
 - Hold an empty spot and choose **Layout** for the static bar, tiled pages and gaps.
 - **Bar** (on by default): like polybar, a boxed line as wide as the widgets on every space, always below
   Android's status bar and the camera. Hold it to choose and order its modules: time, notifications `*`,
-  ringer, network, weather, lamp and battery. The first sits on the left, the others on the right.
-  Icons only, unless you choose to show the battery % and degrees. Tap the `*` for a second row with the
+  camera and microphone (shown only while an app uses them), ringer, network (tap for the network panel),
+  volume (tap to mute; hold and slide up or down), brightness (tap for adaptive; hold and slide), weather
+  (icon, icon and temperature, or temperature, in °C or °F), lamp, battery and a gear for the settings.
+  The first sits on the left, the others on the right. Icons only unless you choose to show the battery %.
+  Holding the thin strip above the bar opens the same menu as holding an empty spot. Tap the `*` for a second row with the
   icons of the apps that have notifications; tap one to open it.
 - **Android widgets** of installed apps can be placed in blank spaces (*Widgets here*, *Android widget*).
 - **Sketch pad** widget (draw right in the space, with its own eraser button, resize it by holding its buttons, or go full screen. The sketch in a space starts locked: read only, so nothing draws or erases (tap the padlock), and a
@@ -52,6 +55,7 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
 - **Swipe right:** search the web. What you type opens in your default browser (DuckDuckGo, Google, Brave,
   Startpage or Bing; an address is opened directly), or is shared to an installed AI app (Claude, Gemini,
   ChatGPT and others) or any app you pick. Tap the line under the box to switch. The page can be turned off.
+- Lists that can be rearranged are dragged by their `≡` handle.
 - A menu longer than the window shows a scrollbar on its right, and settings
   windows start with a *search...* row.
 - In any menu, Android's Back goes up one level, like the *< Back* button.

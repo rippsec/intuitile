@@ -267,19 +267,6 @@ final class Tui {
                 fill(list, order);
             }));
             row.setTag(key);
-            for (int by : new int[] {-1, 1}) {
-                boolean possible = by < 0 ? i > 0 : i < keys.size() - 1;
-                TextView arrow = label(by < 0 ? "[^]" : "[v]", possible ? theme.fg : theme.line);
-                arrow.setContentDescription((by < 0 ? "Move up " : "Move down ") + order.name(key));
-                if (possible) {
-                    arrow.setBackground(theme.pressable());
-                    arrow.setOnClickListener(v -> {
-                        order.move(key, by);
-                        fill(list, order);
-                    });
-                }
-                row.addView(arrow);
-            }
             list.addView(row);
         }
     }
