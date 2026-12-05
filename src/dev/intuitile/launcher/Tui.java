@@ -305,6 +305,14 @@ final class Tui {
 
     Dialog show() {
         if (backButton == null) back(() -> {}); // nothing before it: back closes
+        // Android's Back goes one level up, as "< Back" does, instead of closing all
+        dialog.setOnKeyListener((d, key, event) -> {
+            if (key != android.view.KeyEvent.KEYCODE_BACK) return false;
+            if (event.getAction() == android.view.KeyEvent.ACTION_UP && !event.isCanceled()) {
+                backButton.performClick();
+            }
+            return true;
+        });
         if (!theme.animations) dialog.getWindow().setWindowAnimations(0);
         dialog.show();
         Window w = dialog.getWindow();
