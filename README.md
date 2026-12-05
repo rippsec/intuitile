@@ -41,7 +41,7 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   ChatGPT and others) or any app you pick. Tap the line under the box to switch. The page can be turned off.
 - In any menu, Android's Back goes up one level, like the *< Back* button.
 - **Long press on empty home screen space:** wallpaper, lines and frames, or all settings. Settings are grouped
-  in sections that open one at a time, and can be searched.
+  in sections that open one at a time, shown full screen, and can be searched.
 - **Focus mode** (hold an empty spot): only the clock and the status row remain; app lists, pinned apps,
   other widgets and notification marks are hidden until you tap *exit focus*. It hides, it does not lock:
   no screen lock is asked for, and Android's own notifications and recent apps are unaffected.

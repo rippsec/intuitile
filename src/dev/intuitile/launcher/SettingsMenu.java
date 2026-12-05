@@ -37,7 +37,7 @@ final class SettingsMenu {
     Dialog main() {
         activity.viaHomeMenu = false;
         Theme t = activity.theme;
-        Tui w = new Tui(activity, t, "Settings").limit(7);
+        Tui w = new Tui(activity, t, "Settings").full();
         String open = t.prefs.getString("section", "");
         w.item("search settings >", () -> open(search()));
 
@@ -213,7 +213,7 @@ final class SettingsMenu {
     }
 
     private Dialog search() {
-        Tui w = new Tui(activity, activity.theme, "Search settings").limit(7);
+        Tui w = new Tui(activity, activity.theme, "Search settings").full();
         List<Entry> all = entries();
         List<String> words = new ArrayList<>();
         for (Entry e : all) words.add(e.words);
@@ -325,7 +325,7 @@ final class SettingsMenu {
 
     /** Every space and its widgets in one tree: tap to change, drag "=" to move. */
     private Dialog spaces() {
-        Tui w = new Tui(activity, activity.theme, "Spaces");
+        Tui w = new Tui(activity, activity.theme, "Spaces").full();
         LinearLayout tree = new LinearLayout(activity);
         tree.setOrientation(LinearLayout.VERTICAL);
         boolean[] changed = {false};
@@ -444,7 +444,7 @@ final class SettingsMenu {
 
     private Dialog arrangeSpaces() {
         boolean[] changed = {false};
-        Tui w = new Tui(activity, activity.theme, "Order of spaces").limit(8);
+        Tui w = new Tui(activity, activity.theme, "Order of spaces").full();
         w.note("Top is the leftmost.");
         w.arrange(new Tui.Order() {
             @Override public List<String> keys() {
@@ -465,7 +465,7 @@ final class SettingsMenu {
 
     private Dialog newSpace() {
         Layout l = layout();
-        Tui w = new Tui(activity, activity.theme, "New space");
+        Tui w = new Tui(activity, activity.theme, "New space").full();
         w.item("[+] blank, for widgets", () -> {
             Layout.Space made = l.add(Layout.BLANK);
             save(l, "widgets:" + made.name, made.name);
@@ -486,7 +486,7 @@ final class SettingsMenu {
         Layout l = layout();
         Layout.Space s = l.find(name);
         if (s == null) return spaces();
-        Tui w = new Tui(activity, activity.theme, name);
+        Tui w = new Tui(activity, activity.theme, name).full();
         if (s.kind.equals(Layout.BLANK)) w.item("add widgets >", () -> open(widgetsOf(name)));
         w.item("rename >", () -> open(rename(name)));
         if (!name.equals(l.home())) {
@@ -534,7 +534,7 @@ final class SettingsMenu {
         Layout l = layout();
         Layout.Space s = l.find(name);
         if (s == null || !s.kind.equals(Layout.BLANK)) return spaces();
-        Tui w = new Tui(activity, activity.theme, name + ": widgets");
+        Tui w = new Tui(activity, activity.theme, name + ": widgets").full();
         for (String widget : Layout.WIDGETS) {
             Layout.Space where = l.where(widget);
             boolean here = where == s;
@@ -576,7 +576,7 @@ final class SettingsMenu {
     }
 
     private Dialog lines() {
-        Tui w = new Tui(activity, activity.theme, "Lines & frames");
+        Tui w = new Tui(activity, activity.theme, "Lines & frames").full();
         toggle(w, "widgetFrames", "frames around widgets", false, "lines");
         toggle(w, "pinnedFrame", "frame around pinned apps", true, "lines");
         toggle(w, "pinnedLines", "lines between pinned apps", true, "lines");
@@ -612,7 +612,7 @@ final class SettingsMenu {
     }
 
     private Dialog webSearch() {
-        Tui w = new Tui(activity, activity.theme, "Search with").limit(8);
+        Tui w = new Tui(activity, activity.theme, "Search with").full();
         String current = activity.theme.prefs.getString("engine", Web.ENGINES[0]);
         for (Map.Entry<String, String> target : Targets.all(activity).entrySet()) {
             w.exact((target.getKey().equals(current) ? "(*) " : "( ) ") + target.getValue(), () -> {
@@ -780,7 +780,7 @@ final class SettingsMenu {
 
 
     private Dialog appIcons() {
-        Tui w = new Tui(activity, activity.theme, "App icons");
+        Tui w = new Tui(activity, activity.theme, "App icons").full();
         String current = activity.theme.prefs.getString("icons", AppIcons.STYLES[0]);
         for (String style : AppIcons.STYLES) {
             w.item((style.equals(current) ? "(*) " : "( ) ") + style, () -> {
@@ -794,7 +794,7 @@ final class SettingsMenu {
 
     /** One of a few named options, saved under "key". */
     private Dialog choose(String key, String title, String[] options) {
-        Tui w = new Tui(activity, activity.theme, title);
+        Tui w = new Tui(activity, activity.theme, title).full();
         String current = activity.theme.prefs.getString(key, options[0]);
         for (String option : options) {
             w.item((option.equals(current) ? "(*) " : "( ) ") + option, () -> {
@@ -808,7 +808,7 @@ final class SettingsMenu {
     }
 
     private Dialog marks() {
-        Tui w = new Tui(activity, activity.theme, "Notification marks");
+        Tui w = new Tui(activity, activity.theme, "Notification marks").full();
         String current = activity.theme.prefs.getString("marks", Marks.STYLES[0]);
         for (String style : Marks.STYLES) {
             String sample = style.equals("off") ? "Off"
@@ -833,7 +833,7 @@ final class SettingsMenu {
     }
 
     private Dialog themes() {
-        Tui w = new Tui(activity, activity.theme, "Theme");
+        Tui w = new Tui(activity, activity.theme, "Theme").full();
         Saved own = saved();
         List<String> names = new ArrayList<>(own.names());
         names.addAll(Arrays.asList(Palette.NAMES));
@@ -889,7 +889,7 @@ final class SettingsMenu {
     }
 
     private Dialog delete() {
-        Tui w = new Tui(activity, activity.theme, "Delete a saved theme");
+        Tui w = new Tui(activity, activity.theme, "Delete a saved theme").full();
         for (String name : saved().names()) {
             w.exact("[x] " + name, () -> open(confirmDelete(name)));
         }
@@ -919,7 +919,7 @@ final class SettingsMenu {
     }
 
     private Dialog colours() {
-        Tui w = new Tui(activity, activity.theme, "Colours");
+        Tui w = new Tui(activity, activity.theme, "Colours").full();
         for (int i = 0; i < Palette.ROLES.length; i++) {
             int role = i;
             String value = Palette.hex(activity.theme.colour(role));

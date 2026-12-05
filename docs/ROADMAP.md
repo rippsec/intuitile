@@ -21,7 +21,7 @@ status line in fullscreen mode, backup and restore.
 |---|---|---|---|
 | Split `Main.java` | Done: sketch widget and web page. Next: app lists, widget panel, notifications | Check every screen afterwards | M |
 | Menu navigation | Done: a fixed, highlighted *back* on every window, and the system Back key does the same | | |
-| Settings organisation | Done: search over all entries. Next: a full screen list instead of a small window | Settings rebuild the screen on change | M |
+| Settings organisation | Done: search over all entries, full screen lists | | |
 | Hold a widget: its settings too | Done: clock, status, media, pinned apps. Next: more per widget as they gain options | | |
 | Bottom transparency | Done: Android's own navigation strip stayed visible after a rebuild | | |
 | Status line position | Done: can sit under Android's status bar (with fullscreen off) | | |
