@@ -1865,8 +1865,9 @@ public final class Main extends Activity {
             if (waiting.isEmpty()) d.shown.add(new Row(null, "no new notifications", null));
             for (App a : waiting) d.shown.add(new Row(a, null, null));
         }
-        // the pinned apps, as on the home screen, at hand at the top of the list
-        if (q.isEmpty()) {
+        // the pinned apps, as on the home screen, at hand at the top of the list; not known yet
+        // while the screen is first built (the list is filled again once the apps are in)
+        if (q.isEmpty() && pins != null) {
             List<App> pinnedApps = new ArrayList<>();
             for (String id : pins.ids()) {
                 App a = find(id);
