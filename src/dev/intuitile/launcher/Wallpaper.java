@@ -28,6 +28,11 @@ final class Wallpaper {
         return new File(c.getFilesDir(), "wallpaper.jpg");
     }
 
+    /** Whether the picture is behind the launcher: there is one, and no theme was chosen since. */
+    static boolean shown(Context c, Theme theme) {
+        return file(c).exists() && theme.prefs.getBoolean("wallPicture", true);
+    }
+
     /** The colour behind everything when there is no picture. */
     static int solid(Theme theme) {
         return theme.prefs.getInt("wallColour", theme.bg);
@@ -75,7 +80,7 @@ final class Wallpaper {
 
     /** The picture cropped to fill the screen and shaded with the background colour. */
     static Drawable background(Context c, Theme theme) {
-        Bitmap picture = file(c).exists() ? BitmapFactory.decodeFile(file(c).getPath()) : null;
+        Bitmap picture = shown(c, theme) ? BitmapFactory.decodeFile(file(c).getPath()) : null;
         if (picture == null) return new ColorDrawable(solid(theme));
         int shade = (theme.bg & 0x00ffffff) | (theme.prefs.getInt("shade", 40) * 255 / 100) << 24;
         Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);

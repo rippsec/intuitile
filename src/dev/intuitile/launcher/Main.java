@@ -109,7 +109,11 @@ public final class Main extends Activity {
 
     /** One page listing the apps of the personal or of the work profile. */
     private final class Drawer {
-        final boolean work;
+        /** Which profile's apps it lists; the swipe up list switches between them. */
+        boolean work;
+        /** Shows the personal / work switch in its header. */
+        boolean switchable;
+        TextView profile;
         final List<Row> shown = new ArrayList<>();
         TextView notices, fold;
         View page;
@@ -125,6 +129,9 @@ public final class Main extends Activity {
 
     private final List<App> apps = new ArrayList<>();
     private Drawer personal, work;
+    /** The list a swipe up opens over the space, and the layer that holds it; null when closed. */
+    private Drawer up;
+    private FrameLayout upLayer;
     /** App lists placed in spaces as widgets. */
     private final List<Drawer> tiles = new ArrayList<>();
     private LauncherApps launcher;
@@ -215,7 +222,7 @@ public final class Main extends Activity {
             barIcons = new LinearLayout(this);
             barIcons.setGravity(Gravity.CENTER_VERTICAL);
             barRow = iconRow(barIcons);
-            GradientDrawable under = theme.box(true, true);
+            GradientDrawable under = theme.box(true, theme.prefs.getBoolean("barFrame", true));
             barRow.setBackground(under);
             LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(-1, -2);
             second.leftMargin = second.rightMargin = size.leftMargin;
@@ -391,7 +398,7 @@ public final class Main extends Activity {
     void paintWindow() {
         Window w = getWindow();
         w.setBackgroundDrawable(Wallpaper.background(this, theme));
-        int bars = Wallpaper.file(this).exists() ? theme.bg : Wallpaper.solid(theme);
+        int bars = Wallpaper.shown(this, theme) ? theme.bg : Wallpaper.solid(theme);
         w.setStatusBarColor(bars);
         w.setNavigationBarColor(0);
         if (Build.VERSION.SDK_INT >= 29) w.setNavigationBarContrastEnforced(false);
@@ -459,7 +466,7 @@ public final class Main extends Activity {
         new Thread(() -> {
             try {
                 Wallpaper.save(getApplicationContext(), picture);
-                theme.prefs.edit().remove("wallColour").apply();
+                theme.prefs.edit().remove("wallColour").putBoolean("wallPicture", true).apply();
                 runOnUiThread(() -> rebuild("wallpaper", currentSpace()));
             } catch (IOException | SecurityException e) {
                 runOnUiThread(() -> Toast.makeText(this,
@@ -480,6 +487,7 @@ public final class Main extends Activity {
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         closeWindow();
+        closeUp();
         pager.show(home(), true);
         resetDrawers();
     }
@@ -529,6 +537,7 @@ public final class Main extends Activity {
         if (media != null) media.stop();
         MediaAccess.watcher = null;
         if (!stay) {
+            closeUp();
             pager.show(home(), false);
             resetDrawers();
         }
@@ -536,6 +545,7 @@ public final class Main extends Activity {
 
     /** A launcher never exits: back returns to the clock. */
     @Override public void onBackPressed() {
+        if (closeUp()) return;
         if (TerminalWidget.leave()) return; // a full screen terminal goes back to its tile first
         pager.show(home(), true);
     }
@@ -596,7 +606,7 @@ public final class Main extends Activity {
     private Tray newTray(boolean bar) {
         Tray t = new Tray(this, theme);
         if (bar) {
-            t.setBackground(theme.box(true, true));
+            t.setBackground(theme.box(true, theme.prefs.getBoolean("barFrame", true)));
         }
         t.setOnLongClickListener(v -> {
             new SettingsMenu(this).show("bar");
@@ -1096,7 +1106,7 @@ public final class Main extends Activity {
             divider.setSize(-1, theme.stroke);
             lines.setDividerDrawable(divider); // measured again
         });
-        GradientDrawable box = theme.box(theme.filled(), theme.prefs.getBoolean("pinnedFrame", true));
+        GradientDrawable box = theme.box(theme.filled(), theme.frames());
         ScrollView scroll = new ScrollView(this) {
             @Override protected void onMeasure(int width, int height) {
                 int rows = theme.prefs.getInt("pinnedRows", 6);
@@ -1270,6 +1280,22 @@ public final class Main extends Activity {
         fold.setOnClickListener(v -> foldAll(!prefs.getBoolean("allFolded", false)));
         drawer.fold = fold;
         header.addView(fold, new LinearLayout.LayoutParams(dp(40), -1));
+        if (drawer.switchable && hasWorkApps()) {
+            // one list for both profiles: the icon says which one is shown, a tap switches
+            TextView profile = text("", 20, theme.fg);
+            profile.setTypeface(theme.icons);
+            profile.setGravity(Gravity.CENTER);
+            profile.setBackground(theme.pressable());
+            drawer.profile = profile;
+            drawProfile(drawer);
+            profile.setOnClickListener(v -> {
+                drawer.work = !drawer.work;
+                drawProfile(drawer);
+                filter(drawer);
+                if (drawer.list != null) drawer.list.setSelection(0);
+            });
+            header.addView(profile, new LinearLayout.LayoutParams(dp(44), -1));
+        }
         TextView keys = text("", 24, theme.fg);
         keys.setTypeface(theme.icons);
         keys.setGravity(Gravity.CENTER);
@@ -1386,8 +1412,12 @@ public final class Main extends Activity {
     }
 
     private void framed(LinearLayout page) {
-        page.setBackground(theme.box(true, true));
-        Runnable inside = () -> page.setPadding(theme.stroke, theme.stroke, theme.stroke, theme.stroke);
+        boolean frames = theme.frames();
+        page.setBackground(theme.box(true, frames));
+        Runnable inside = () -> {
+            int in = frames ? theme.stroke : 0;
+            page.setPadding(in, in, in, in);
+        };
         inside.run();
         theme.restyle.add(inside);
     }
@@ -1698,6 +1728,7 @@ public final class Main extends Activity {
         all.add(personal);
         all.add(work);
         all.addAll(tiles);
+        if (up != null) all.add(up);
         return all;
     }
 
@@ -2004,7 +2035,126 @@ public final class Main extends Activity {
         drawPins();
     }
 
+    private boolean hasWorkApps() {
+        for (App a : apps) if (a.work) return true;
+        return false;
+    }
+
+    private void drawProfile(Drawer d) {
+        d.profile.setText(Format.glyph(d.work ? 0xF0F2 : 0xF007));
+        d.profile.setContentDescription(d.work ? "Work apps: tap for personal" : "Personal apps: tap for work");
+        d.search.setHint(theme.searchHint(d.work ? "Work" : "All Apps"));
+    }
+
+    /** The app list over the space, as a swipe up opens it. */
+    private void openUp() {
+        if (upLayer != null) return;
+        up = new Drawer(false);
+        up.switchable = true;
+        View page = drawerPage(up);
+        if (!tiled()) page.setPadding(0, 0, 0, 0); // the layer keeps it clear of the status bar
+        FrameLayout layer = new FrameLayout(this);
+        layer.setBackground(Wallpaper.background(this, theme));
+        layer.setClickable(true); // nothing under it reacts
+        layer.setOnApplyWindowInsetsListener((v, insets) -> {
+            v.setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
+            return insets;
+        });
+        layer.addView(page, new FrameLayout.LayoutParams(-1, -1));
+        ((ViewGroup) findViewById(android.R.id.content)).addView(layer, new FrameLayout.LayoutParams(-1, -1));
+        layer.requestApplyInsets();
+        upLayer = layer;
+        filter(up);
+        if (theme.animations) {
+            layer.setTranslationY(getResources().getDisplayMetrics().heightPixels / 3f);
+            layer.setAlpha(0f);
+            layer.animate().translationY(0).alpha(1f).setDuration(180).start();
+        }
+        if (theme.prefs.getBoolean("drawerKeyboard", true)) {
+            EditText field = up.search;
+            field.post(() -> {
+                field.requestFocus();
+                ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+                        .showSoftInput(field, InputMethodManager.SHOW_IMPLICIT);
+            });
+        }
+    }
+
+    /** Closes the swipe up list; false if it was not open. */
+    private boolean closeUp() {
+        if (upLayer == null) return false;
+        hideKeyboard();
+        FrameLayout layer = upLayer;
+        upLayer = null;
+        up = null;
+        Runnable gone = () -> {
+            if (layer.getParent() != null) ((ViewGroup) layer.getParent()).removeView(layer);
+        };
+        if (theme.animations) {
+            layer.animate().translationY(layer.getHeight() / 3f).alpha(0f).setDuration(150).withEndAction(gone).start();
+        } else {
+            gone.run();
+        }
+        return true;
+    }
+
+    // a vertical swipe: up over a blank space opens the app list, down on that list closes it
+    private float downX, downY;
+    private boolean mayOpen, swallow;
+
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        int action = e.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            swallow = false;
+            downX = e.getRawX();
+            downY = e.getRawY();
+            mayOpen = upLayer != null
+                    ? !blocks(upLayer, downX, downY, -1)
+                    : theme != null && theme.prefs.getBoolean("swipeApps", false) && pager != null
+                            && space(pager.page()).kind.equals(Layout.BLANK)
+                            && !blocks(getWindow().getDecorView(), downX, downY, 1);
+        } else if (action == MotionEvent.ACTION_MOVE && mayOpen && !swallow) {
+            float dy = e.getRawY() - downY, dx = e.getRawX() - downX;
+            boolean opening = upLayer == null;
+            if ((opening ? -dy : dy) > dp(72) && Math.abs(dy) > 2 * Math.abs(dx)) {
+                swallow = true;
+                // what was under the finger lets go, as when a parent takes a gesture
+                MotionEvent cancel = MotionEvent.obtain(e);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel);
+                cancel.recycle();
+                if (opening) openUp();
+                else closeUp();
+                return true;
+            }
+        }
+        if (swallow) {
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) swallow = false;
+            return true;
+        }
+        return super.dispatchTouchEvent(e);
+    }
+
+    /** Whether something under the point uses vertical drags itself, or can still scroll that way. */
+    private boolean blocks(View v, float x, float y, int direction) {
+        if (v.getVisibility() != View.VISIBLE) return false;
+        int[] at = new int[2];
+        v.getLocationOnScreen(at);
+        if (x < at[0] || y < at[1] || x >= at[0] + v.getWidth() || y >= at[1] + v.getHeight()) return false;
+        if (v instanceof TermView || v instanceof Tray || v instanceof SketchView || v instanceof Sliders
+                || v instanceof SeekBar || v instanceof android.appwidget.AppWidgetHostView) return true;
+        if (v.canScrollVertically(direction)) return true;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = g.getChildCount() - 1; i >= 0; i--) {
+                if (blocks(g.getChildAt(i), x, y, direction)) return true;
+            }
+        }
+        return false;
+    }
+
     private void launch(App app) {
+        closeUp();
         hideKeyboard();
         try {
             launcher.startMainActivity(app.component, app.user, null, null);

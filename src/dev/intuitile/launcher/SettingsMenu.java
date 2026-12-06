@@ -67,13 +67,13 @@ final class SettingsMenu {
             for (Entry e : all) words.add(e.words);
             for (int i : Find.matches(words, text)) {
                 Entry e = all.get(i);
-                TextView row = resultRow(e.name);
+                TextView row = resultRow(e);
                 row.setOnClickListener(v -> {
                     jump = "search";
                     close.run();
                     e.go.run();
                 });
-                into.addView(row, new LinearLayout.LayoutParams(-1, activity.theme.dp(46)));
+                into.addView(row, new LinearLayout.LayoutParams(-1, -2));
             }
             if (into.getChildCount() == 0) {
                 TextView none = resultRow("nothing found");
@@ -136,6 +136,11 @@ final class SettingsMenu {
             });
         }
         if (section(w, open, "apps")) {
+            boolean swipe = t.prefs.getBoolean("swipeApps", false);
+            w.item("swipe up: apps . " + (swipe ? "On" : "Off"), () -> {
+                t.prefs.edit().putBoolean("swipeApps", !swipe).apply();
+                apply("main");
+            });
             boolean keyboard = t.prefs.getBoolean("drawerKeyboard", true);
             w.item("auto keyboard .. " + (keyboard ? "On" : "Off"), () -> {
                 t.prefs.edit().putBoolean("drawerKeyboard", !keyboard).apply();
@@ -207,49 +212,79 @@ final class SettingsMenu {
     }
 
     /** A setting that can be found by name: where it lives and what choosing it does. */
+    /** A setting the search finds: where it is, its name, other words for it, and the way there. */
     private static final class Entry {
-        final String name, words;
+        final String where, name, words;
         final Runnable go;
-        Entry(String name, String words, Runnable go) {
+        Entry(String where, String name, String words, Runnable go) {
+            this.where = where;
             this.name = name;
-            this.words = name + " " + words;
+            this.words = name + " " + where.replace(" > ", " ") + " " + words;
             this.go = go;
         }
     }
 
     private List<Entry> entries() {
         List<Entry> e = new ArrayList<>();
-        e.add(new Entry("theme", "look color scheme dark light", () -> open(themes())));
-        e.add(new Entry("colors", "look wheel hex custom save colour widget background opacity transparency solid wallpaper", () -> open(colours())));
-        e.add(new Entry("wallpaper", "look picture background shade solid pywal", () -> open(wallpaper())));
-        e.add(new Entry("font", "look text typeface", () -> open(choose("font", "Font", Theme.FONTS))));
-        e.add(new Entry("text style", "look box fill frame shadow glow readability",
+        String look = "Look", lines = "Look > Lines & frames", layout = "Layout", bar = "Layout > Bar modules",
+                status = "Status bar & lock", apps = "Apps", spaces = "Spaces", widgets = "Spaces > Widget settings",
+                wall = "Look > Wallpaper", colours = "Look > Colors";
+        Runnable toLook = () -> open(look()), toLines = () -> open(lines()), toLayout = () -> open(layoutLook()),
+                toBar = () -> open(barModules()), toStatus = () -> section("status bar & lock"),
+                toApps = () -> section("apps"), toSpaces = () -> open(spaces()), toWall = () -> open(wallpaper()),
+                toColours = () -> open(colours());
+        e.add(new Entry(look, "theme", "color scheme dark light", () -> open(themes())));
+        e.add(new Entry(look, "colors", "wheel hex custom colour", toColours));
+        e.add(new Entry(look, "wallpaper", "picture background image", toWall));
+        e.add(new Entry(look, "font", "text typeface", () -> open(choose("font", "Font", Theme.FONTS))));
+        e.add(new Entry(look, "text style", "box fill frame shadow glow readability",
                 () -> open(choose("backing", "Text style", Theme.BACKINGS))));
-        e.add(new Entry("lines & frames", "look border divider widgets pinned", () -> open(lines())));
-        e.add(new Entry("spaces", "home screen workspace page add remove order rename", () -> open(spaces())));
-        e.add(new Entry("animations", "look motion swipe transition", () -> section("look")));
-        e.add(new Entry("settings keyboard", "look menu settings search keyboard typing open", () -> open(look())));
-        e.add(new Entry("world clock", "time zone city cities", () -> open(widgetSettings("world clock"))));
-        e.add(new Entry("page dots", "layout indicator", () -> open(layoutLook())));
-        e.add(new Entry("static bar", "polybar top bar status layout", () -> open(layoutLook())));
-        e.add(new Entry("tiled apps, work & search", "lists drawer window full layout", () -> open(layoutLook())));
-        e.add(new Entry("add apps, work or search page", "new space drawer list tiled", () -> open(newSpace())));
-        e.add(new Entry("widgets", "add remove sketch notices sliders buttons", () -> open(spaces())));
-        e.add(new Entry("apps tiled, work tiled", "app list widget drawer inside space", () -> open(spaces())));
-        e.add(new Entry("gaps", "look padding margin space between top bottom sides", () -> open(gaps())));
-        e.add(new Entry("bar modules", "polybar status battery weather lamp time network ringer notifications order place city", () -> open(barModules())));
-        e.add(new Entry("media", "audio icons music buttons", () -> open(widgetSettings("media"))));
-        e.add(new Entry("pinned apps", "rows frame lines", () -> open(widgetSettings("pinned"))));
-        e.add(new Entry("clock", "seconds next alarm time date widget", () -> open(widgetSettings("clock"))));
-        e.add(new Entry("fullscreen", "home screen status bar line tray", () -> section("status bar & lock")));
-        e.add(new Entry("status line", "home screen bar tray below fullscreen", () -> section("status bar & lock")));
-        e.add(new Entry("double tap lock", "home screen turn off", () -> section("status bar & lock")));
-        e.add(new Entry("auto keyboard", "apps drawer search typing", () -> section("apps")));
-        e.add(new Entry("app icons", "apps original mono symbols", () -> open(appIcons())));
-        e.add(new Entry("notification marks", "apps badge counter asterisk", () -> open(marks())));
-        e.add(new Entry("search with", "web engine google duckduckgo assistant ai", () -> open(webSearch())));
-        e.add(new Entry("export settings", "backup save file", () -> file(Intent.ACTION_CREATE_DOCUMENT, EXPORT)));
-        e.add(new Entry("import settings", "backup restore file", () -> file(Intent.ACTION_OPEN_DOCUMENT, IMPORT)));
+        e.add(new Entry(look, "lines & frames", "border divider", toLines));
+        e.add(new Entry(look, "animations", "motion swipe transition", toLook));
+        e.add(new Entry(look, "settings keyboard", "menu search typing open", toLook));
+        e.add(new Entry(colours, "widget background opacity", "transparency alpha see through", toColours));
+        e.add(new Entry(colours, "solid wallpaper color", "background plain", toColours));
+        e.add(new Entry(colours, "save as theme", "own colors keep", toColours));
+        e.add(new Entry(wall, "choose a picture", "image photo background", toWall));
+        e.add(new Entry(wall, "solid color", "plain background", toWall));
+        e.add(new Entry(wall, "colors from the picture", "pywal palette", toWall));
+        e.add(new Entry(wall, "darken the picture", "shade dim", toWall));
+        e.add(new Entry(lines, "frames around widgets", "border box lists drawer search pinned", toLines));
+        e.add(new Entry(lines, "frame around status bar", "border box polybar bar", toLines));
+        e.add(new Entry(lines, "lines between pinned apps", "divider", toLines));
+        e.add(new Entry(lines, "lines in the app list", "divider drawer", toLines));
+        e.add(new Entry(lines, "line color", "border colour", toLines));
+        e.add(new Entry(lines, "line width", "thickness border stroke", toLines));
+        e.add(new Entry(layout, "bar on top", "polybar status bar static", toLayout));
+        e.add(new Entry(layout, "tiled app, work & search pages", "lists drawer window full", toLayout));
+        e.add(new Entry(layout, "page dots", "indicator", toLayout));
+        e.add(new Entry(layout, "endless swiping", "loop infinite scroll wrap around circle", toLayout));
+        e.add(new Entry(layout, "gaps", "padding margin space between top bottom sides", () -> open(gaps())));
+        e.add(new Entry(layout, "bar modules", "polybar status order hide show", toBar));
+        e.add(new Entry(bar, "volume & brightness sliding", "sideways up down level", toBar));
+        e.add(new Entry(bar, "weather", "temperature icon", toBar));
+        e.add(new Entry(bar, "degrees", "celsius fahrenheit", toBar));
+        e.add(new Entry(bar, "battery percent", "charge", toBar));
+        e.add(new Entry(bar, "weather place", "city location", toBar));
+        e.add(new Entry(spaces, "spaces & widgets", "home screen workspace page add remove order rename fold", toSpaces));
+        e.add(new Entry(spaces, "new space", "add apps work search page blank", () -> open(newSpace())));
+        e.add(new Entry(spaces, "add widgets", "sketch notices sliders buttons clock media terminal termux", toSpaces));
+        e.add(new Entry(spaces, "apps tiled, work tiled", "app list widget drawer inside space", toSpaces));
+        e.add(new Entry(widgets, "clock", "seconds next alarm time date", () -> open(widgetSettings("clock"))));
+        e.add(new Entry(widgets, "world clock", "time zone city cities", () -> open(widgetSettings("world clock"))));
+        e.add(new Entry(widgets, "media", "audio icons music buttons", () -> open(widgetSettings("media"))));
+        e.add(new Entry(widgets, "pinned apps", "rows lines scrollbar", () -> open(widgetSettings("pinned"))));
+        e.add(new Entry(widgets, "notifications", "notices all list", () -> open(widgetSettings("notices"))));
+        e.add(new Entry(status, "fullscreen", "home screen android status bar hide", toStatus));
+        e.add(new Entry(status, "status line", "home screen bar tray below", toStatus));
+        e.add(new Entry(status, "double tap lock", "home screen turn off screen", toStatus));
+        e.add(new Entry(apps, "swipe up for apps", "drawer gesture open list", toApps));
+        e.add(new Entry(apps, "auto keyboard", "drawer search typing", toApps));
+        e.add(new Entry(apps, "app icons", "original mono symbols", () -> open(appIcons())));
+        e.add(new Entry(apps, "notification marks", "badge counter asterisk", () -> open(marks())));
+        e.add(new Entry("Search", "search with", "web engine google duckduckgo assistant ai", () -> open(webSearch())));
+        e.add(new Entry("Backup", "export settings", "save file", () -> file(Intent.ACTION_CREATE_DOCUMENT, EXPORT)));
+        e.add(new Entry("Backup", "import settings", "restore file", () -> file(Intent.ACTION_OPEN_DOCUMENT, IMPORT)));
         return e;
     }
 
@@ -261,6 +296,20 @@ final class SettingsMenu {
 
     private Dialog search() {
         return search("");
+    }
+
+    /** A search result: where the setting is, dim, and the setting itself below it, set in. */
+    private TextView resultRow(Entry e) {
+        TextView row = resultRow(e.name);
+        String where = e.where.replace(" > ", " \u203a ");
+        android.text.SpannableString text = new android.text.SpannableString(
+                where + "\n  \u2514 " + Palette.title(e.name));
+        text.setSpan(new android.text.style.ForegroundColorSpan(activity.theme.dim), 0, where.length(), 0);
+        text.setSpan(new android.text.style.RelativeSizeSpan(0.8f), 0, where.length(), 0);
+        row.setText(text);
+        row.setPadding(activity.theme.dp(12), activity.theme.dp(6), activity.theme.dp(12), activity.theme.dp(6));
+        row.setMinHeight(activity.theme.dp(46));
+        return row;
     }
 
     private TextView resultRow(String name) {
@@ -299,19 +348,12 @@ final class SettingsMenu {
             found.removeAllViews();
             for (int i : Find.matches(words, field.getText().toString())) {
                 Entry e = all.get(i);
-                TextView row = new TextView(activity);
-                row.setText(Palette.title(e.name));
-                row.setTypeface(activity.theme.mono);
-                row.setTextSize(16);
-                row.setTextColor(activity.theme.fg);
-                row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(activity.theme.dp(12), 0, activity.theme.dp(12), 0);
-                row.setBackground(activity.theme.pressable());
+                TextView row = resultRow(e);
                 row.setOnClickListener(v -> {
                     shown[0].dismiss();
                     e.go.run();
                 });
-                found.addView(row, new LinearLayout.LayoutParams(-1, activity.theme.dp(46)));
+                found.addView(row, new LinearLayout.LayoutParams(-1, -2));
             }
             if (found.getChildCount() == 0) {
                 TextView none = new TextView(activity);
@@ -428,10 +470,9 @@ final class SettingsMenu {
             next[0] = where;
             w.dialog.dismiss();
         };
+        w.note("Tap a space to fold it, hold it to rename, set as home or delete. Drag \u2261 to move.");
         fillTree(w, tree, changed, go);
         w.view(tree);
-        if (layout().spaces.size() > 1) w.again("reorder spaces >", () -> go.to("arrangespaces"));
-        w.again("[+] new space >", () -> go.to("newspace"));
         w.item("< back", () -> next[0] = activity.viaHomeMenu ? "home" : "main");
         Dialog d = w.show();
         d.setOnDismissListener(x -> {
@@ -465,31 +506,34 @@ final class SettingsMenu {
             LinearLayout head = new LinearLayout(activity);
             head.setGravity(Gravity.CENTER_VERTICAL);
             head.setTag(new String[] {"space", s.name});
-            // drag the grip to move the whole space, its widgets with it
-            head.addView(spaceGrip(w, tree, head, s.name, () -> {
-                if (readSpaces(tree)) changed[0] = true;
-                fillTree(w, tree, changed, go);
-            }));
-            TextView fold = w.label(blank ? (open ? "\u25be" : "\u25b8") : " ", activity.theme.fg);
-            fold.setPadding(activity.theme.dp(4), 0, activity.theme.dp(4), 0);
+            head.setBackground(activity.theme.pressable());
+            // a tap folds or unfolds; the space's own options are a hold away
             if (blank) {
-                fold.setBackground(activity.theme.pressable());
-                fold.setContentDescription((open ? "Fold " : "Unfold ") + s.name);
-                fold.setOnClickListener(v -> {
+                head.setContentDescription((open ? "Fold " : "Unfold ") + s.name);
+                head.setOnClickListener(v -> {
                     if (open) UNFOLDED.remove(s.name);
                     else UNFOLDED.add(s.name);
                     fillTree(w, tree, changed, go);
                 });
             }
+            head.setOnLongClickListener(v -> {
+                go.to("space:" + s.name);
+                return true;
+            });
+            TextView fold = w.label(blank ? (open ? "\u25be" : "\u25b8") : " ", activity.theme.fg);
+            fold.setPadding(activity.theme.dp(4), 0, activity.theme.dp(4), 0);
             head.addView(fold, new LinearLayout.LayoutParams(activity.theme.dp(34), -2));
             TextView name = w.label(s.name + (s.name.equals(l.home()) ? "  [home]" : "")
-                    + (blank && !open && !s.widgets.isEmpty() ? "  (" + s.widgets.size() + ")" : "") + "  >",
+                    + (blank && !open && !s.widgets.isEmpty() ? "  (" + s.widgets.size() + ")" : ""),
                     activity.theme.fg);
             name.setTypeface(activity.theme.mono, android.graphics.Typeface.BOLD);
             name.setSingleLine(true);
-            name.setBackground(activity.theme.pressable());
-            name.setOnClickListener(v -> go.to("space:" + s.name));
             head.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+            // drag the grip to move the whole space, its widgets with it
+            head.addView(spaceGrip(w, tree, head, s.name, () -> {
+                if (readSpaces(tree)) changed[0] = true;
+                fillTree(w, tree, changed, go);
+            }));
             tree.addView(head);
             if (!open) continue;
             for (String widget : s.widgets) {
@@ -517,6 +561,13 @@ final class SettingsMenu {
             add.setOnClickListener(v -> go.to("add:" + s.name));
             tree.addView(add);
         }
+        // a new space joins the tree at its end
+        TextView more = w.label("[+] new space", activity.theme.dim);
+        more.setPadding(activity.theme.dp(46), more.getPaddingTop(), more.getPaddingRight(), more.getPaddingBottom());
+        more.setBackground(activity.theme.pressable());
+        more.setTag(new String[] {"end", ""});
+        more.setOnClickListener(v -> go.to("newspace"));
+        tree.addView(more);
     }
 
     /** A space's rows in the tree: its heading and, when open, its widgets and "add". */
@@ -524,7 +575,8 @@ final class SettingsMenu {
         List<View> rows = new ArrayList<>();
         for (int i = tree.indexOfChild(head); i < tree.getChildCount(); i++) {
             View row = tree.getChildAt(i);
-            if (!rows.isEmpty() && ((String[]) row.getTag())[0].equals("space")) break;
+            String kind = ((String[]) row.getTag())[0];
+            if (!rows.isEmpty() && (kind.equals("space") || kind.equals("end"))) break;
             rows.add(row);
         }
         return rows;
@@ -551,7 +603,8 @@ final class SettingsMenu {
                 List<View> mine = group(tree, head);
                 int start = tree.indexOfChild(head), end = start + mine.size();
                 float dy = e.getRawY() - from[0];
-                if (dy > 0 && end < tree.getChildCount()) {
+                if (dy > 0 && end < tree.getChildCount()
+                        && ((String[]) tree.getChildAt(end).getTag())[0].equals("space")) {
                     List<View> next = group(tree, tree.getChildAt(end));
                     int h = height(next);
                     if (dy > h * 0.6f) {
@@ -709,7 +762,6 @@ final class SettingsMenu {
         Layout.Space s = l.find(name);
         if (s == null) return spaces();
         Tui w = window(name);
-        if (s.kind.equals(Layout.BLANK)) w.item("add widgets >", () -> open(widgetsOf(name)));
         w.item("rename >", () -> open(rename(name)));
         if (!name.equals(l.home())) {
             w.item("[*] set as home", () -> {
@@ -850,7 +902,7 @@ final class SettingsMenu {
     private Dialog lines() {
         Tui w = window("Lines & frames");
         toggle(w, "widgetFrames", "frames around widgets", false, "lines");
-        toggle(w, "pinnedFrame", "frame around pinned apps", true, "lines");
+        toggle(w, "barFrame", "frame around status bar", true, "lines");
         toggle(w, "pinnedLines", "lines between pinned apps", true, "lines");
         toggle(w, "listLines", "lines in the app list", false, "lines");
         w.item("color ......... " + Palette.hex(activity.theme.frame), () -> open(lineColour()));
@@ -996,7 +1048,6 @@ final class SettingsMenu {
                     activity.theme.prefs.edit().putInt("pinnedRows", rows >= 10 ? 3 : rows + 1).apply();
                     apply(here);
                 });
-                toggle(w, "pinnedFrame", "frame", true, here);
                 toggle(w, "pinnedLines", "lines between apps", true, here);
                 toggle(w, "pinnedScrollbar", "scrollbar", false, here);
         }
@@ -1354,7 +1405,9 @@ final class SettingsMenu {
     }
 
     private void use(String name) {
-        SharedPreferences.Editor edit = activity.theme.prefs.edit().putString("theme", name);
+        // a theme brings its own background: the picture is set aside (kept, to show again)
+        SharedPreferences.Editor edit = activity.theme.prefs.edit().putString("theme", name)
+                .remove("wallColour").putBoolean("wallPicture", false);
         for (int i = 0; i < Palette.ROLES.length; i++) edit.remove("colour" + i);
         edit.apply();
         apply("themes");
@@ -1490,7 +1543,13 @@ final class SettingsMenu {
             }
         });
         w.item("solid color >", () -> open(solid()));
-        if (Wallpaper.file(activity).exists()) {
+        if (Wallpaper.file(activity).exists() && !Wallpaper.shown(activity, activity.theme)) {
+            w.item("show the picture again", () -> {
+                activity.theme.prefs.edit().putBoolean("wallPicture", true).apply();
+                apply("wallpaper");
+            });
+        }
+        if (Wallpaper.shown(activity, activity.theme)) {
             w.item("colors from the picture", () -> {
                 if (activity.theme.modified()) open(replaceColours());
                 else fromPicture();

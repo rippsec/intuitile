@@ -118,9 +118,14 @@ final class Theme {
         return fill();
     }
 
+    /** Frames around widgets, app lists, search and pinned apps (the bar has its own). */
+    boolean frames() {
+        return prefs.getBoolean("widgetFrames", false);
+    }
+
     /** The box behind a home widget: the text style's fill, a frame, both or neither. */
     Drawable widgetBox() {
-        if (!prefs.getBoolean("widgetFrames", false)) return panel();
+        if (!frames()) return panel();
         return box(filled(), true);
     }
 

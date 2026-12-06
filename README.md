@@ -13,9 +13,10 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
 - **Hold a widget** to make it bigger or smaller, taller or shorter (room above and below, the text keeps its size), move it up or down, or remove it; changes show as you tap.
   The clock, status row, media and pinned apps also offer their own *settings* there.
   Widgets are evenly spaced; add **gap** widgets (as many as you like) where you want more room.
-- **Spaces window:** every space and its widgets as one tree. Tap a name to change or remove it, drag `≡` to
-  move a widget, also into another space, or add with *[+] add*. Each space folds and unfolds with `▸`/`▾`
-  (folded ones show how many widgets they hold); the `≡` on the left of a space moves the whole space.
+- **Spaces window:** every space and its widgets as one tree. Tap a space to fold or unfold it (folded ones
+  show how many widgets they hold), hold it to rename it, make it home or delete it. Tap a widget for its
+  options, drag `≡` (on the right) to move a widget, also into another space, or a whole space with its
+  widgets. *[+] add* adds a widget to a space, *[+] new space* at the end of the tree adds a space.
 - **Endless swiping** (Layout, off by default): past the last space comes the first again.
 - **Gaps:** the edges either uniform (one value) or free (top, bottom, sides), and between widgets on its own.
   The tallest widget in a space grows into the room that is left; app list widgets share it evenly.
@@ -90,7 +91,7 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   solid wallpaper color. A wallpaper picture can also be darkened.
 - Menus are as wide as the spaces (the same side gaps). A menu longer than the window shows a scrollbar on
   its right, and settings windows start with a *search...* row: type in it and the matching settings take the
-  place of the window's rows. Opening the settings (the gear) puts the
+  place of the window's rows, each under the place it is found (for example *Layout* above *endless swiping*). Opening the settings (the gear) puts the
   keyboard up in that row at once, as the app drawer does; **Settings keyboard** (Look, on by default) turns it off.
 - Text fields (app search, settings search, web search) have a blinking block cursor, as a terminal does
   (Android 10 and newer).
@@ -102,15 +103,19 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   apps object to any enabled accessibility service.
 - **Brightness and volume sliders** (off by default, under widgets). Brightness needs "modify system settings"
   and switches adaptive brightness off when used.
-- **Lines & frames:** frames around the home widgets and pinned apps, and lines between apps, each optional,
-  in their own color and a width you set, from 1 to 16 px.
+- **Lines & frames:** one switch for the frames around widgets, pinned apps, app lists and the search page, its
+  own for the frame around the status bar, and lines between apps, each optional, in their own color and a
+  width you set, from 1 to 16 px.
 - **Swipe left:** every app, alphabetical, with the keyboard ready (this can be turned off). Type to filter; the keyboard's Go key opens the first match.
+- **Swipe up** (Apps, off by default): the app list over any blank space; swipe down at its top, Back or Home
+  closes it. With a work profile, the icon in its header switches between personal and work apps.
 - **App list and search look:** full screen, or a *tiled* window with a border and the wallpaper around it. The keyboard
   button above the list chooses whether the keyboard opens by itself.
 - **Long-press:** a text menu to pin, unpin, rename, open app info, force stop (on Android's app page; a
   launcher may not stop apps itself) or uninstall (Android asks to confirm; preinstalled apps can be disabled); pinned apps can also be moved up and down.
 - **Settings** (gear above the app list): 18 color themes, a color wheel or hex codes, saving your own themes, a wallpaper that runs on behind the navigation buttons, colors taken from your wallpaper, six fonts, text styles for readability (box,
-  frame, shadow, glow), wallpaper (a picture with adjustable shade, or a solid color), which widgets
+  frame, shadow, glow), wallpaper (a picture with adjustable shade, or a solid color; choosing a theme brings
+  back its own background, and *show the picture again* under Wallpaper undoes that), which widgets
   show, the style of the audio buttons and of the notification marks.
 - **Notifications:** with notification access, a section at the top of each app list, and a line at the top of
   the home screen, show the apps with unread ones. Apps also get a red mark (`*`, `[3]`, `[!]` or off). Swiping a
