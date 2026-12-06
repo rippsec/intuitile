@@ -92,16 +92,10 @@ final class Tui {
         bar.setPadding(theme.dp(92), theme.dp(4), theme.dp(92), theme.dp(4));
         top.addView(bar, new FrameLayout.LayoutParams(-1, -2));
         LinearLayout nav = new LinearLayout(c);
-        android.graphics.drawable.GradientDrawable box = new android.graphics.drawable.GradientDrawable();
-        box.setStroke(theme.dp(1), theme.bg);
-        nav.setBackground(box);
         backButton = arrow(0xF0141, "Back");
         nextButton = arrow(0xF0142, "Next settings");
-        View split = new View(c);
-        split.setBackgroundColor(theme.bg);
         // fixed heights: a plain view told to match its parent fills the whole window
         nav.addView(backButton, new LinearLayout.LayoutParams(theme.dp(38), theme.dp(30)));
-        nav.addView(split, new LinearLayout.LayoutParams(theme.dp(1), theme.dp(30)));
         nav.addView(nextButton, new LinearLayout.LayoutParams(theme.dp(38), theme.dp(30)));
         FrameLayout.LayoutParams left = new FrameLayout.LayoutParams(-2, -2,
                 Gravity.LEFT | Gravity.CENTER_VERTICAL);
@@ -109,9 +103,6 @@ final class Tui {
         top.addView(nav, left);
         // [x] on the right closes the window
         LinearLayout end = new LinearLayout(c);
-        android.graphics.drawable.GradientDrawable endBox = new android.graphics.drawable.GradientDrawable();
-        endBox.setStroke(theme.dp(1), theme.bg);
-        end.setBackground(endBox);
         TextView close = arrow(0xF0156, "Close");
         close.setOnClickListener(v -> dialog.dismiss());
         end.addView(close, new LinearLayout.LayoutParams(theme.dp(38), theme.dp(30)));

@@ -86,8 +86,8 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   Startpage or Bing; an address is opened directly), or is shared to an installed AI app (Claude, Gemini,
   ChatGPT and others) or any app you pick. Tap the line under the box to switch. The page can be turned off.
 - Lists that can be rearranged are dragged by their `≡` handle.
-- Menus have one look: the title bar holds `[< | >]` on the left: back (as Android's Back), and the next settings
-  window in turn (Settings, Look, Theme, Colors, ... round and round), and `[x]` on the right to close it. The next
+- Menus have one look: the title bar holds `<` `>` on the left: back (as Android's Back), and the next settings
+  window in turn (Settings, Look, Theme, Colors, ... round and round), and `x` on the right to close it. The next
   window is up before the last one goes, so nothing behind them can be tapped by mistake;
   everything else is plain rows with names on the left and values on the right; hex colors are shown in
   their own color. A section's options are set in by a tab, and *search...* stays at the top. The bar's modules, the gaps, the line width and the widget background opacity
