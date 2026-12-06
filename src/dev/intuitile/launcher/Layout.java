@@ -175,7 +175,7 @@ final class Layout {
         return "gap:" + n;
     }
 
-    /** An unused name for another gap that takes the room left over. */
+    /** An unused name for another gap drawn with the widget background. */
     String newFill() {
         int n = 1;
         while (where("fill:" + n) != null) n++;

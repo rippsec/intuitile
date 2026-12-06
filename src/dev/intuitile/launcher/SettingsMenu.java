@@ -872,7 +872,7 @@ final class SettingsMenu {
             now.put(now.newGap(), name);
             save(now, "add:" + name, name);
         });
-        w.item("[+] fill gap", () -> {
+        w.item("[+] filled gap", () -> {
             Layout now = layout();
             now.put(now.newFill(), name);
             save(now, "add:" + name, name);

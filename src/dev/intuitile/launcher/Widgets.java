@@ -68,7 +68,7 @@ final class Widgets {
         } else if (widget.startsWith("pending:")) {
             info = find(widget.substring(8));
         } else {
-            return widget.startsWith("gap:") ? "gap" : widget.startsWith("fill:") ? "fill gap" : TerminalWidget.is(widget) ? "terminal" : widget;
+            return widget.startsWith("gap:") ? "gap" : widget.startsWith("fill:") ? "filled gap" : TerminalWidget.is(widget) ? "terminal" : widget;
         }
         return info == null ? "missing widget" : info.loadLabel(activity.getPackageManager());
     }

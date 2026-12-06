@@ -13,8 +13,9 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
 - **Hold a widget** to make it bigger or smaller, taller or shorter (room above and below, the text keeps its size), move it up or down, or remove it; changes show as you tap.
   The clock, status row, media and pinned apps also offer their own *settings* there.
   Widgets are evenly spaced; add **gap** widgets (as many as you like) where you want more room.
-  A **fill gap** takes the room the others leave (shared evenly with any other fill gap), so the widgets keep
-  their own size: one above and one below the clock keep it centred whatever is added around it.
+  A **filled gap** is the same with the widget background (and frame) behind it, like an empty widget.
+  The widget that takes the room left over keeps its content at the middle of the space, so the clock stays
+  in place when widgets are added above or below it (as far as its own box allows).
 - **Spaces window:** every space and its widgets as one tree. Tap a space to fold or unfold it (folded ones
   show how many widgets they hold), hold it to rename it, make it home or delete it. Tap a widget for its
   options, drag `≡` (on the right) to move a widget, also into another space, or a whole space with its
