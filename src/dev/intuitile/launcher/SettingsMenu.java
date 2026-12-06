@@ -61,7 +61,7 @@ final class SettingsMenu {
         String next = STEPS[(step + 1) % STEPS.length][0];
         boolean type = typeFirst;
         typeFirst = false;
-        Tui made = new Tui(activity, activity.theme, title).search((text, into, close) -> {
+        Tui made = new Tui(activity, activity.theme, title).tall().search((text, into, close) -> {
             List<Entry> all = entries();
             List<String> words = new ArrayList<>();
             for (Entry e : all) words.add(e.words);
@@ -105,8 +105,8 @@ final class SettingsMenu {
             w.item("font ........... " + Palette.title(t.prefs.getString("font", Theme.FONTS[0])),
                     () -> open(choose("font", "Font", Theme.FONTS)));
             w.item("text style ..... " + Palette.title(t.prefs.getString("backing", Theme.BACKINGS[0])),
-                    () -> open(choose("backing", "Text style", Theme.BACKINGS)));
-            w.item("lines & frames . >", () -> open(lines()));
+                    () -> open(textStyle()));
+            w.item("lines & frames .. >", () -> open(lines()));
             w.item("animations ..... " + (t.animations ? "On" : "Off"), () -> {
                 t.prefs.edit().putBoolean("animations", !t.animations).apply();
                 apply("main");
@@ -137,7 +137,7 @@ final class SettingsMenu {
         }
         if (section(w, open, "apps")) {
             boolean swipe = t.prefs.getBoolean("swipeApps", false);
-            w.item("swipe up: apps . " + (swipe ? "On" : "Off"), () -> {
+            w.item("swipe up apps .. " + (swipe ? "On" : "Off"), () -> {
                 t.prefs.edit().putBoolean("swipeApps", !swipe).apply();
                 apply("main");
             });
@@ -238,11 +238,12 @@ final class SettingsMenu {
         e.add(new Entry(look, "wallpaper", "picture background image", toWall));
         e.add(new Entry(look, "font", "text typeface", () -> open(choose("font", "Font", Theme.FONTS))));
         e.add(new Entry(look, "text style", "box fill frame shadow glow readability",
-                () -> open(choose("backing", "Text style", Theme.BACKINGS))));
+                () -> open(textStyle())));
         e.add(new Entry(look, "lines & frames", "border divider", toLines));
         e.add(new Entry(look, "animations", "motion swipe transition", toLook));
         e.add(new Entry(look, "settings keyboard", "menu search typing open", toLook));
-        e.add(new Entry(colours, "widget background opacity", "transparency alpha see through", toColours));
+        e.add(new Entry("Look > Text style", "opacity", "widget background transparency alpha see through fill", () -> open(textStyle())));
+        e.add(new Entry("Look > Text style", "shadow & glow color", "text style", () -> open(textStyle())));
         e.add(new Entry(colours, "solid wallpaper color", "background plain", toColours));
         e.add(new Entry(colours, "save as theme", "own colors keep", toColours));
         e.add(new Entry(wall, "choose a picture", "image photo background", toWall));
@@ -326,7 +327,7 @@ final class SettingsMenu {
 
     /** All settings by name; "start" is what was typed before the window opened. */
     private Dialog search(String start) {
-        Tui w = new Tui(activity, activity.theme, "Search settings").limit(7);
+        Tui w = new Tui(activity, activity.theme, "Search settings").tall();
         List<Entry> all = entries();
         List<String> words = new ArrayList<>();
         for (Entry e : all) words.add(e.words);
@@ -430,9 +431,9 @@ final class SettingsMenu {
         w.item("font ........... " + Palette.title(t.prefs.getString("font", Theme.FONTS[0])),
                 () -> open(choose("font", "Font", Theme.FONTS)));
         w.item("text style ..... " + Palette.title(t.prefs.getString("backing", Theme.BACKINGS[0])),
-                () -> open(choose("backing", "Text style", Theme.BACKINGS)));
-        w.item("lines & frames . >", () -> open(lines()));
-        w.item("settings keyboard " + (t.prefs.getBoolean("menuKeyboard", true) ? "On" : "Off"), () -> {
+                () -> open(textStyle()));
+        w.item("lines & frames .. >", () -> open(lines()));
+        w.item("settings keyboard .. " + (t.prefs.getBoolean("menuKeyboard", true) ? "On" : "Off"), () -> {
             t.prefs.edit().putBoolean("menuKeyboard", !t.prefs.getBoolean("menuKeyboard", true)).apply();
             open(look());
         });
@@ -1493,41 +1494,103 @@ final class SettingsMenu {
     }
 
     private Dialog pick(int role) {
+        return pick(role, "colors");
+    }
+
+    /** One of the theme's colours; "back" is the window to return to. */
+    private Dialog pick(int role, String back) {
         Tui w = window(Palette.title(Palette.ROLES[role]));
         Picker picker = new Picker(activity, activity.theme, role);
         w.view(picker);
-        if (role == 0) {
-            Theme t = activity.theme;
-            w.stepper("opacity %",
-                    t.prefs.getInt("fillAlpha", t.prefs.getString("backing", "").equals("frame") ? 60 : 78),
-                    5, 0, 100, value -> {
-                        t.prefs.edit().putInt("fillAlpha", value).apply();
-                        t.restyled();
-                    });
+        w.primary("use this color", () -> {
+            activity.theme.prefs.edit().putInt("colour" + role, picker.take()).apply();
+            apply(back);
+        });
+        w.item("< back", () -> show(back));
+        return w.show();
+    }
+
+    /** Text styles; the chosen one opens to show its colours and opacity. */
+    private Dialog textStyle() {
+        Theme t = activity.theme;
+        Tui w = window("Text style");
+        String current = t.prefs.getString("backing", Theme.BACKINGS[0]);
+        for (String option : Theme.BACKINGS) {
+            boolean on = option.equals(current);
+            boolean more = on && !option.equals("none");
+            w.item((on ? "(*) " : "( ) ") + option + (more ? "  \u25be" : ""), () -> {
+                if (on) {
+                    open(textStyle());
+                    return;
+                }
+                t.prefs.edit().putString("backing", option).apply();
+                apply("backing");
+            });
+            if (!more) continue;
+            w.branch();
+            if (option.equals("fill") || option.equals("frame")) {
+                w.item("fill color ... " + Palette.hex(t.colour(0)) + " >", () -> open(pick(0, "backing")));
+                if (option.equals("frame")) {
+                    w.item("line color ... " + Palette.hex(t.frame) + " >", () -> open(lineColour("backing")));
+                }
+                w.slider("Opacity", t.prefs.getInt("fillAlpha", option.equals("frame") ? 60 : 78), value -> {
+                    t.prefs.edit().putInt("fillAlpha", value).apply();
+                    t.restyled();
+                });
+            } else {
+                w.item("color ........ " + Palette.hex(t.styleColour(option) | 0xff000000) + " >",
+                        () -> open(styleColour(option)));
+                w.slider("Opacity", t.prefs.getInt(option + "Alpha", 100), value -> {
+                    t.prefs.edit().putInt(option + "Alpha", value).apply();
+                    apply("backing");
+                });
+            }
+            w.endBranch();
+        }
+        w.note("Helps on busy or light wallpapers.");
+        w.item("< back", this::up);
+        return w.show();
+    }
+
+    /** The colour of the shadow or the glow. */
+    private Dialog styleColour(String style) {
+        Theme t = activity.theme;
+        Tui w = window(Palette.title(style) + " color");
+        Picker picker = new Picker(activity, t, 3, t.styleColour(style) | 0xff000000);
+        w.view(picker);
+        if (t.prefs.contains(style + "Colour")) {
+            w.item("same as the theme", () -> {
+                t.prefs.edit().remove(style + "Colour").apply();
+                apply("backing");
+            });
         }
         w.primary("use this color", () -> {
-            activity.theme.prefs.edit().putInt("colour" + role, picker.colour()).apply();
-            apply("colors");
+            t.prefs.edit().putInt(style + "Colour", picker.take()).apply();
+            apply("backing");
         });
-        w.item("< back", () -> open(colours()));
+        w.item("< back", () -> open(textStyle()));
         return w.show();
     }
 
     private Dialog lineColour() {
+        return lineColour("lines");
+    }
+
+    private Dialog lineColour(String back) {
         Tui w = window("Line color");
         Picker picker = new Picker(activity, activity.theme, 3, activity.theme.frame);
         w.view(picker);
         if (activity.theme.prefs.contains("lineColour")) {
             w.item("same as the theme", () -> {
                 activity.theme.prefs.edit().remove("lineColour").apply();
-                apply("lines");
+                apply(back);
             });
         }
         w.primary("use this color", () -> {
-            activity.theme.prefs.edit().putInt("lineColour", picker.colour()).apply();
-            apply("lines");
+            activity.theme.prefs.edit().putInt("lineColour", picker.take()).apply();
+            apply(back);
         });
-        w.item("< back", () -> open(lines()));
+        w.item("< back", () -> show(back));
         return w.show();
     }
 
@@ -1627,7 +1690,7 @@ final class SettingsMenu {
             if (Wallpaper.file(activity).exists() && !Wallpaper.file(activity).delete()) {
                 toast("Could not remove the picture");
             }
-            activity.theme.prefs.edit().putInt("wallColour", picker.colour()).apply();
+            activity.theme.prefs.edit().putInt("wallColour", picker.take()).apply();
             apply("wallpaper");
         });
         w.item("< back", () -> open(wallpaper()));
@@ -1658,7 +1721,7 @@ final class SettingsMenu {
             case "web": open(webSearch()); break;
             case "home": open(home()); break;
             case "font": open(choose("font", "Font", Theme.FONTS)); break;
-            case "backing": open(choose("backing", "Text style", Theme.BACKINGS)); break;
+            case "backing": open(textStyle()); break;
             case "icons": open(appIcons()); break;
             case "widget": open(widgetSettings(space)); break;
             case "panel": activity.widgetPanel(space); break;

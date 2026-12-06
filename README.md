@@ -87,9 +87,13 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   everything else is plain rows with names on the left and values on the right; hex colors are shown in
   their own color. A section's options are set in by a tab, and *search...* stays at the top. The bar's modules, the gaps, the line width and the widget background opacity
   change on screen as you set them.
-- **Colors:** widget background (its opacity, real transparency, is set in its own window), text, dim text, accent, and the
-  solid wallpaper color. A wallpaper picture can also be darkened.
-- Menus are as wide as the spaces (the same side gaps). A menu longer than the window shows a scrollbar on
+- **Colors:** widget background, text, dim text, accent, and the solid wallpaper color. A wallpaper picture can
+  also be darkened. Every color is picked the same way: a square for saturation and brightness, a hue bar, the
+  hex code, and swatches to start from (the theme's colors, the last ones used, the wallpaper picture's).
+- **Text style** (Look): none, fill, frame, shadow or glow. The chosen one opens to show its own settings: the fill
+  color (and the line color for frame) or the shadow or glow color, and an opacity slider.
+- Menus are as wide as the spaces (the same side gaps) and all of the same height, so `<` and `>` stay in one
+  place from window to window; with the keyboard up they shrink to fit above it. A menu longer than the window shows a scrollbar on
   its right, and settings windows start with a *search...* row: type in it and the matching settings take the
   place of the window's rows, each under the place it is found (for example *Layout* above *endless swiping*). Opening the settings (the gear) puts the
   keyboard up in that row at once, as the app drawer does; **Settings keyboard** (Look, on by default) turns it off.
@@ -108,12 +112,14 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   width you set, from 1 to 16 px.
 - **Swipe left:** every app, alphabetical, with the keyboard ready (this can be turned off). Type to filter; the keyboard's Go key opens the first match.
 - **Swipe up** (Apps, off by default): the app list over any blank space; swipe down at its top, Back or Home
-  closes it. With a work profile, the icon in its header switches between personal and work apps.
+  closes it. The bar stays in sight above it. With a work profile, the icon in its header switches between
+  personal and work apps.
+- **App lists** start with *Notifications* and then *Pinned* (the same apps as the pinned widget); both fold.
 - **App list and search look:** full screen, or a *tiled* window with a border and the wallpaper around it. The keyboard
   button above the list chooses whether the keyboard opens by itself.
 - **Long-press:** a text menu to pin, unpin, rename, open app info, force stop (on Android's app page; a
   launcher may not stop apps itself) or uninstall (Android asks to confirm; preinstalled apps can be disabled); pinned apps can also be moved up and down.
-- **Settings** (gear above the app list): 18 color themes, a color wheel or hex codes, saving your own themes, a wallpaper that runs on behind the navigation buttons, colors taken from your wallpaper, six fonts, text styles for readability (box,
+- **Settings** (gear above the app list): 18 color themes, a color picker or hex codes, saving your own themes, a wallpaper that runs on behind the navigation buttons, colors taken from your wallpaper, six fonts, text styles for readability (box,
   frame, shadow, glow), wallpaper (a picture with adjustable shade, or a solid color; choosing a theme brings
   back its own background, and *show the picture again* under Wallpaper undoes that), which widgets
   show, the style of the audio buttons and of the notification marks.

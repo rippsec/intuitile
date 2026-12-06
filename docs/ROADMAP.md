@@ -74,4 +74,4 @@ live wallpaper, gradients and animations are opt-in.
 
 ## Library choices
 
-None needed. The colour wheel, pager and widgets are already written here.
+None needed. The colour picker, pager and widgets are already written here.

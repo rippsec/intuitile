@@ -61,10 +61,18 @@ final class Theme {
     /** Shadow or glow for a text, if chosen. */
     void style(TextView v) {
         if (backing.equals("shadow")) {
-            v.setShadowLayer(dp(2), dp(1), dp(2), Palette.light(fg) ? 0xff000000 : 0xffffffff);
+            v.setShadowLayer(dp(2), dp(1), dp(2), styleColour("shadow"));
         } else if (backing.equals("glow")) {
-            v.setShadowLayer(dp(8), 0, 0, accent);
+            v.setShadowLayer(dp(8), 0, 0, styleColour("glow"));
         }
+    }
+
+    /** The colour of a shadow or glow, with its opacity; the theme's own unless one was chosen. */
+    int styleColour(String style) {
+        int own = style.equals("glow") ? accent : Palette.light(fg) ? 0xff000000 : 0xffffffff;
+        int colour = prefs.getInt(style + "Colour", own);
+        int percent = prefs.getInt(style + "Alpha", 100);
+        return (colour & 0x00ffffff) | (Math.round(percent * 2.55f) << 24);
     }
 
     /** The widget background colour, with the transparency chosen in Colors. */

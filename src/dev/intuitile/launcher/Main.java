@@ -1779,6 +1779,19 @@ public final class Main extends Activity {
             if (waiting.isEmpty()) d.shown.add(new Row(null, "no new notifications", null));
             for (App a : waiting) d.shown.add(new Row(a, null, null));
         }
+        // the pinned apps, as on the home screen, at hand at the top of the list
+        if (q.isEmpty()) {
+            List<App> pinnedApps = new ArrayList<>();
+            for (String id : pins.ids()) {
+                App a = find(id);
+                if (a != null && a.work == d.work) pinnedApps.add(a);
+            }
+            if (!pinnedApps.isEmpty()) {
+                boolean show = prefs.getBoolean("open:pinned", true);
+                d.shown.add(new Row(null, (show ? "\u25be " : "\u25b8 ") + "Pinned", "pinned"));
+                if (show) for (App a : pinnedApps) d.shown.add(new Row(a, null, null));
+            }
+        }
 
         boolean searching = !q.isEmpty();
         boolean letters = !searching && (sort == Sort.NAME_AZ || sort == Sort.NAME_ZA);
@@ -1812,6 +1825,11 @@ public final class Main extends Activity {
     }
 
     private void toggle(String section) {
+        if (section.equals("pinned")) { // open unless closed
+            prefs.edit().putBoolean("open:pinned", !prefs.getBoolean("open:pinned", true)).apply();
+            refilter();
+            return;
+        }
         String key = section.equals("notifications") ? "open:notifications" : "flip:" + section;
         prefs.edit().putBoolean(key, !prefs.getBoolean(key, false)).apply();
         refilter();
@@ -2054,16 +2072,31 @@ public final class Main extends Activity {
         View page = drawerPage(up);
         if (!tiled()) page.setPadding(0, 0, 0, 0); // the layer keeps it clear of the status bar
         FrameLayout layer = new FrameLayout(this);
-        layer.setBackground(Wallpaper.background(this, theme));
+        // the wallpaper shows through: the window's own background is the wallpaper
+        layer.setBackgroundColor(tiled() ? 0 : theme.scrim());
         layer.setClickable(true); // nothing under it reacts
+        ViewGroup content = findViewById(android.R.id.content);
+        // the bar stays in sight above the list, as on the spaces
+        int below = 0;
+        for (View on : new View[] {tray, barRow}) {
+            if (on == null || on.getVisibility() != View.VISIBLE || on.getHeight() == 0) continue;
+            int[] at = new int[2], base = new int[2];
+            on.getLocationOnScreen(at);
+            content.getLocationOnScreen(base);
+            below = Math.max(below, at[1] - base[1] + on.getHeight());
+        }
+        int under = below;
         layer.setOnApplyWindowInsetsListener((v, insets) -> {
-            v.setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
+            v.setPadding(0, under > 0 ? 0 : insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
             return insets;
         });
         layer.addView(page, new FrameLayout.LayoutParams(-1, -1));
-        ((ViewGroup) findViewById(android.R.id.content)).addView(layer, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout.LayoutParams place = new FrameLayout.LayoutParams(-1, -1);
+        place.topMargin = under;
+        content.addView(layer, place);
         layer.requestApplyInsets();
         upLayer = layer;
+        pager.setVisibility(View.INVISIBLE); // the wallpaper behind the list, not the space
         filter(up);
         if (theme.animations) {
             layer.setTranslationY(getResources().getDisplayMetrics().heightPixels / 3f);
@@ -2087,6 +2120,7 @@ public final class Main extends Activity {
         FrameLayout layer = upLayer;
         upLayer = null;
         up = null;
+        pager.setVisibility(View.VISIBLE);
         Runnable gone = () -> {
             if (layer.getParent() != null) ((ViewGroup) layer.getParent()).removeView(layer);
         };

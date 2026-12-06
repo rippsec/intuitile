@@ -46,6 +46,8 @@ final class Tui {
     private final ScrollView scroll;
     private int visible;
     private boolean bottom;
+    /** One height for every window, so "<" and ">" stay in one place from window to window. */
+    private boolean tall;
     /** Stays below the rows, however far they scroll. */
     private final LinearLayout footer;
     private TextView backButton, nextButton;
@@ -61,7 +63,19 @@ final class Tui {
         dialog = new Dialog(c);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
-        LinearLayout frame = new LinearLayout(c);
+        LinearLayout frame = new LinearLayout(c) {
+            @Override protected void onMeasure(int width, int height) {
+                if (tall) {
+                    // one height for all, unless the keyboard leaves less room than that
+                    int want = Math.round(context.getResources().getDisplayMetrics().heightPixels * 0.74f);
+                    if (MeasureSpec.getMode(height) != MeasureSpec.UNSPECIFIED) {
+                        want = Math.min(want, MeasureSpec.getSize(height));
+                    }
+                    height = MeasureSpec.makeMeasureSpec(want, MeasureSpec.EXACTLY);
+                }
+                super.onMeasure(width, height);
+            }
+        };
         frame.setOrientation(LinearLayout.VERTICAL);
         frame.setBackground(border());
         int edge = theme.dp(7);
@@ -107,6 +121,10 @@ final class Tui {
         rows.setOrientation(LinearLayout.VERTICAL);
         scroll = new ScrollView(c) {
             @Override protected void onMeasure(int width, int height) {
+                if (tall) { // the window decides the height: the rows take what is left
+                    super.onMeasure(width, height);
+                    return;
+                }
                 // never more than nine rows at once: the rest scroll
                 int most = (visible > 0 ? visible : 9) * theme.dp(46);
                 int room = MeasureSpec.getMode(height) == MeasureSpec.UNSPECIFIED
@@ -352,6 +370,39 @@ final class Tui {
         return this;
     }
 
+    /** A slider from 0 to 100 with its value beside it; "set" hears the value when let go. */
+    Tui slider(String name, int start, Number set) {
+        LinearLayout row = new LinearLayout(context);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, 0, theme.dp(12), 0);
+        TextView label = label(name, theme.fg);
+        row.addView(label, new LinearLayout.LayoutParams(-2, -2));
+        int[] ends = theme.barColours();
+        SeekBar bar = new SeekBar(context, ends[0], ends[1]);
+        bar.setContentDescription(name);
+        TextView value = label(start + "%", theme.fg);
+        value.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        value.setMinWidth(theme.dp(64));
+        bar.show(start / 100f);
+        bar.live = true;
+        int[] last = {start};
+        bar.listener = f -> {
+            int now = Math.round(f * 100);
+            value.setText(now + "%");
+            last[0] = now;
+        };
+        // the value goes out once the finger lifts, not at every step
+        bar.setOnTouchListener((v, e) -> {
+            if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) v.post(() -> set.chosen(last[0]));
+            return false;
+        });
+        row.addView(bar, new LinearLayout.LayoutParams(0, theme.dp(40), 1));
+        row.addView(value);
+        if (branch != null) branch.add(row);
+        rows.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        return this;
+    }
+
     /** A heading or note: not clickable. */
     Tui note(String text) {
         rows.addView(label(text, theme.dim), new LinearLayout.LayoutParams(-1, -2));
@@ -476,6 +527,16 @@ final class Tui {
         return this;
     }
 
+    /** The settings windows' one height: the rows fill it and scroll, whatever their number. */
+    Tui tall() {
+        tall = true;
+        LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) scroll.getLayoutParams();
+        p.height = 0;
+        p.weight = 1;
+        scroll.setLayoutParams(p);
+        return this;
+    }
+
     /** At most this many rows at once; the rest scroll. */
     Tui limit(int count) {
         visible = count;
@@ -508,6 +569,9 @@ final class Tui {
         if (typing) {
             dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
                     | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        } else if (tall) {
+            // the keyboard takes room from the window rather than pushing it off the top
+            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         }
         dialog.show();
         Window w = dialog.getWindow();
