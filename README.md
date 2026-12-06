@@ -90,7 +90,8 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   solid wallpaper color. A wallpaper picture can also be darkened.
 - Menus are as wide as the spaces (the same side gaps). A menu longer than the window shows a scrollbar on
   its right, and settings windows start with a *search...* row: type in it and the matching settings take the
-  place of the window's rows. **Menu keyboard** (Look, off by default) has the keyboard up as a menu opens.
+  place of the window's rows. Opening the settings (the gear) puts the
+  keyboard up in that row at once, as the app drawer does; **Settings keyboard** (Look, on by default) turns it off.
 - Text fields (app search, settings search, web search) have a blinking block cursor, as a terminal does
   (Android 10 and newer).
 - In any menu, Android's Back goes up one level, like the *< Back* button.

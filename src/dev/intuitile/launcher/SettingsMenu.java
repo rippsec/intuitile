@@ -30,6 +30,15 @@ final class SettingsMenu {
         this.activity = activity;
     }
 
+    /** Set when settings are opened from outside: the first window gets the keyboard. */
+    private boolean typeFirst;
+
+    /** Settings opened by the user: the keyboard is up in the first window, if so chosen. */
+    SettingsMenu typing() {
+        typeFirst = activity.theme.prefs.getBoolean("menuKeyboard", true);
+        return this;
+    }
+
     /** Sections that open one at a time, seven rows on screen. */
     /** The window to reopen if this one rebuilds the screen on closing: search, or ">"'s next. */
     private String jump;
@@ -50,7 +59,9 @@ final class SettingsMenu {
         jump = null;
         for (int i = 0; i < STEPS.length; i++) if (STEPS[i][1].equals(title)) step = i;
         String next = STEPS[(step + 1) % STEPS.length][0];
-        return new Tui(activity, activity.theme, title).search((text, into, close) -> {
+        boolean type = typeFirst;
+        typeFirst = false;
+        Tui made = new Tui(activity, activity.theme, title).search((text, into, close) -> {
             List<Entry> all = entries();
             List<String> words = new ArrayList<>();
             for (Entry e : all) words.add(e.words);
@@ -73,6 +84,7 @@ final class SettingsMenu {
             jump = next;
             show(next);
         });
+        return type ? made.typing() : made;
     }
 
     private void up() {
@@ -216,6 +228,7 @@ final class SettingsMenu {
         e.add(new Entry("lines & frames", "look border divider widgets pinned", () -> open(lines())));
         e.add(new Entry("spaces", "home screen workspace page add remove order rename", () -> open(spaces())));
         e.add(new Entry("animations", "look motion swipe transition", () -> section("look")));
+        e.add(new Entry("settings keyboard", "look menu settings search keyboard typing open", () -> open(look())));
         e.add(new Entry("world clock", "time zone city cities", () -> open(widgetSettings("world clock"))));
         e.add(new Entry("page dots", "layout indicator", () -> open(layoutLook())));
         e.add(new Entry("static bar", "polybar top bar status layout", () -> open(layoutLook())));
@@ -377,8 +390,8 @@ final class SettingsMenu {
         w.item("text style ..... " + Palette.title(t.prefs.getString("backing", Theme.BACKINGS[0])),
                 () -> open(choose("backing", "Text style", Theme.BACKINGS)));
         w.item("lines & frames . >", () -> open(lines()));
-        w.item("menu keyboard .. " + (t.prefs.getBoolean("menuKeyboard", false) ? "On" : "Off"), () -> {
-            t.prefs.edit().putBoolean("menuKeyboard", !t.prefs.getBoolean("menuKeyboard", false)).apply();
+        w.item("settings keyboard " + (t.prefs.getBoolean("menuKeyboard", true) ? "On" : "Off"), () -> {
+            t.prefs.edit().putBoolean("menuKeyboard", !t.prefs.getBoolean("menuKeyboard", true)).apply();
             open(look());
         });
         w.item("animations ..... " + (t.animations ? "On" : "Off"), () -> {

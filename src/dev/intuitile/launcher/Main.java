@@ -602,7 +602,7 @@ public final class Main extends Activity {
             new SettingsMenu(this).show("bar");
             return true;
         });
-        t.onSettings = () -> new SettingsMenu(this).show("main");
+        t.onSettings = () -> new SettingsMenu(this).typing().show("main");
         t.onSpaces = () -> new SettingsMenu(this).show("spaces");
         t.onStar = () -> {
             barRow.setVisibility(barRow.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
@@ -1291,7 +1291,7 @@ public final class Main extends Activity {
         gear.setContentDescription("Settings");
         gear.setOnClickListener(v -> {
             hideKeyboard();
-            new SettingsMenu(this).show("main");
+            new SettingsMenu(this).typing().show("main");
         });
         header.addView(gear, new LinearLayout.LayoutParams(dp(44), -1));
         View above = new View(this);

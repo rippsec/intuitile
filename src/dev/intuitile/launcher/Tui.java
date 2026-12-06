@@ -137,6 +137,14 @@ final class Tui {
         dialog.setContentView(frame);
     }
 
+    /** The keyboard comes up with the window, in the search row, as the app drawer's does. */
+    Tui typing() {
+        if (searchRow == null) return this;
+        typing = true;
+        searchRow.post(searchRow::requestFocus);
+        return this;
+    }
+
     /** Fills rows matching what was typed in the search row; "close" closes the window. */
     interface Results {
         void fill(String text, LinearLayout into, Runnable close);
@@ -144,6 +152,7 @@ final class Tui {
 
     /** Whether the keyboard comes up with the window, for the search row. */
     private boolean typing;
+    private EditText searchRow;
 
     /**
      * "search..." as the first row, so the way to search is plain to see. Typing in it
@@ -189,8 +198,7 @@ final class Tui {
             if (!own.isEmpty() && rows.getChildCount() > 0) rows.getChildAt(0).performClick();
             return true;
         });
-        typing = theme.prefs.getBoolean("menuKeyboard", false);
-        if (typing) row.post(row::requestFocus);
+        searchRow = row;
         header.addView(row, new LinearLayout.LayoutParams(-1, -2));
         return this;
     }
