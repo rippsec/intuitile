@@ -289,9 +289,6 @@ final class Tray extends LinearLayout {
         LayoutParams thin = new LayoutParams(theme.dp(16), -1);
         thin.rightMargin = theme.dp(2);
         box.addView(level, thin);
-        TextView shown = style(new TextView(c));
-        shown.setVisibility(GONE);
-        box.addView(shown);
         box.setGravity(Gravity.CENTER);
         box.setContentDescription(sound ? "Volume: tap to mute, slide to change"
                 : "Brightness: tap for Night Light, slide to change");
@@ -304,8 +301,6 @@ final class Tray extends LinearLayout {
             box.getParent().requestDisallowInterceptTouchEvent(true);
             box.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
             from[2] = level(sound);
-            shown.setText(Math.round(from[2] * 100) + "%");
-            shown.setVisibility(VISIBLE);
         };
         boolean[] slid = {false}; // sliding began without a hold
         box.setOnTouchListener((v, e) -> {
@@ -343,7 +338,6 @@ final class Tray extends LinearLayout {
                     float moved = across ? e.getRawX() - from[0] : from[1] - e.getRawY();
                     float f = Math.max(0, Math.min(1, from[2] + moved / theme.dp(70)));
                     set(sound, f);
-                    shown.setText(Math.round(f * 100) + "%");
                     draw();
                     return true;
                 case android.view.MotionEvent.ACTION_UP:
@@ -355,7 +349,6 @@ final class Tray extends LinearLayout {
                         tap(sound);
                     }
                     held[0] = slid[0] = false;
-                    shown.setVisibility(GONE);
                     return true;
                 default:
                     return true;
