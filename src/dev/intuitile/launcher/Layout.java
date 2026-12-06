@@ -16,7 +16,7 @@ final class Layout {
 
     /** A built in widget, or another app's: placed ("android:7") or still to set up. */
     static boolean known(String widget) {
-        return Arrays.asList(WIDGETS).contains(widget) || widget.matches("android:\\d{1,9}|gap:\\d{1,3}|terminal:\\d{1,2}")
+        return Arrays.asList(WIDGETS).contains(widget) || widget.matches("android:\\d{1,9}|gap:\\d{1,3}|fill:\\d{1,3}|terminal:\\d{1,2}")
                 || widget.matches("pending:[A-Za-z0-9._$]+/[A-Za-z0-9._$]+");
     }
 
@@ -173,6 +173,13 @@ final class Layout {
         int n = 1;
         while (where("gap:" + n) != null) n++;
         return "gap:" + n;
+    }
+
+    /** An unused name for another gap that takes the room left over. */
+    String newFill() {
+        int n = 1;
+        while (where("fill:" + n) != null) n++;
+        return "fill:" + n;
     }
 
     /** An unused name for another terminal. */

@@ -872,6 +872,11 @@ final class SettingsMenu {
             now.put(now.newGap(), name);
             save(now, "add:" + name, name);
         });
+        w.item("[+] fill gap", () -> {
+            Layout now = layout();
+            now.put(now.newFill(), name);
+            save(now, "add:" + name, name);
+        });
         w.item("[+] terminal", () -> {
             Layout now = layout();
             now.put(now.newTerminal(), name);
@@ -1502,12 +1507,24 @@ final class SettingsMenu {
     /** One of the theme's colours; "back" is the window to return to. */
     private Dialog pick(int role, String back) {
         Tui w = window(Palette.title(Palette.ROLES[role]));
-        Picker picker = new Picker(activity, activity.theme, role);
+        Theme t = activity.theme;
+        Picker picker = new Picker(activity, t, role);
         w.view(picker);
+        if (role == 0) {
+            w.slider("Opacity", t.prefs.getInt("fillAlpha", t.prefs.getString("backing", "").equals("frame") ? 60 : 78),
+                    value -> {
+                        t.prefs.edit().putInt("fillAlpha", value).apply();
+                        t.restyled();
+                    });
+        }
         w.primary("use this color", () -> {
-            activity.theme.prefs.edit().putInt("colour" + role, picker.take()).apply();
+            SharedPreferences.Editor edit = t.prefs.edit().putInt("colour" + role, picker.take());
+            // the solid wallpaper follows the widget background only until a color of its own is set
+            if (role == 0 && !t.prefs.contains("wallColour")) edit.putInt("wallColour", Wallpaper.solid(t));
+            edit.apply();
             apply(back);
         });
+        colourButton(w, picker);
         w.item("< back", () -> show(back));
         return w.show();
     }
@@ -1530,6 +1547,24 @@ final class SettingsMenu {
         }
         w.item("< back", () -> open(look()));
         return w.show();
+    }
+
+    /** "Use this color" filled with the colour being picked, so it is plain to see. */
+    private void colourButton(Tui w, Picker picker) {
+        TextView button = w.primaryRow;
+        if (button == null) return;
+        Picker.Change paint = colour -> {
+            android.graphics.drawable.GradientDrawable fill = new android.graphics.drawable.GradientDrawable();
+            fill.setColor(colour | 0xff000000);
+            fill.setStroke(activity.theme.dp(1), activity.theme.fg);
+            button.setBackground(fill);
+            int text = Palette.light(colour) ? 0xff000000 : 0xffffffff;
+            button.setTextColor(text);
+            button.setText(Palette.title("use this color") + "   " + Palette.hex(colour));
+            button.setTypeface(activity.theme.mono, android.graphics.Typeface.BOLD);
+        };
+        picker.change = paint;
+        paint.changed(picker.colour());
     }
 
     /** Text styles; the chosen one opens to show its colours and opacity. */
@@ -1590,6 +1625,7 @@ final class SettingsMenu {
             t.prefs.edit().putInt(style + "Colour", picker.take()).apply();
             apply("backing");
         });
+        colourButton(w, picker);
         w.item("< back", () -> open(textStyle()));
         return w.show();
     }
@@ -1612,6 +1648,7 @@ final class SettingsMenu {
             activity.theme.prefs.edit().putInt("lineColour", picker.take()).apply();
             apply(back);
         });
+        colourButton(w, picker);
         w.item("< back", () -> show(back));
         return w.show();
     }
@@ -1715,6 +1752,7 @@ final class SettingsMenu {
             activity.theme.prefs.edit().putInt("wallColour", picker.take()).apply();
             apply("wallpaper");
         });
+        colourButton(w, picker);
         w.item("< back", () -> open(wallpaper()));
         return w.show();
     }

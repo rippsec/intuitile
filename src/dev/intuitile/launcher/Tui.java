@@ -89,7 +89,7 @@ final class Tui {
         bar.setSingleLine(true);
         // room for [< | >] on both sides, so the title stays centred and clear of it
         bar.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        bar.setPadding(theme.dp(88), theme.dp(4), theme.dp(88), theme.dp(4));
+        bar.setPadding(theme.dp(92), theme.dp(4), theme.dp(92), theme.dp(4));
         top.addView(bar, new FrameLayout.LayoutParams(-1, -2));
         LinearLayout nav = new LinearLayout(c);
         android.graphics.drawable.GradientDrawable box = new android.graphics.drawable.GradientDrawable();
@@ -103,10 +103,22 @@ final class Tui {
         nav.addView(backButton, new LinearLayout.LayoutParams(theme.dp(38), theme.dp(30)));
         nav.addView(split, new LinearLayout.LayoutParams(theme.dp(1), theme.dp(30)));
         nav.addView(nextButton, new LinearLayout.LayoutParams(theme.dp(38), theme.dp(30)));
+        FrameLayout.LayoutParams left = new FrameLayout.LayoutParams(-2, -2,
+                Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        left.setMargins(theme.dp(6), 0, 0, 0);
+        top.addView(nav, left);
+        // [x] on the right closes the window
+        LinearLayout end = new LinearLayout(c);
+        android.graphics.drawable.GradientDrawable endBox = new android.graphics.drawable.GradientDrawable();
+        endBox.setStroke(theme.dp(1), theme.bg);
+        end.setBackground(endBox);
+        TextView close = arrow(0xF0156, "Close");
+        close.setOnClickListener(v -> dialog.dismiss());
+        end.addView(close, new LinearLayout.LayoutParams(theme.dp(38), theme.dp(30)));
         FrameLayout.LayoutParams right = new FrameLayout.LayoutParams(-2, -2,
                 Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         right.setMargins(0, 0, theme.dp(6), 0);
-        top.addView(nav, right);
+        top.addView(end, right);
         backButton.setOnClickListener(v -> goBack());
         nextButton.setOnClickListener(v -> goForward());
         frame.addView(top, new LinearLayout.LayoutParams(-1, -2));
@@ -248,8 +260,26 @@ final class Tui {
     }
 
     private void goBack() {
+        swap(backCommand);
+    }
+
+    /** Set while one window gives way to the next: neither fades, so nothing behind shows. */
+    private static boolean swapping;
+
+    /** Opens the next window first and then closes this one, so there is no moment without either. */
+    private void swap(Runnable command) {
+        if (command == null) {
+            dialog.dismiss();
+            return;
+        }
+        swapping = true;
+        try {
+            command.run();
+        } finally {
+            swapping = false;
+        }
+        dialog.getWindow().setWindowAnimations(0);
         dialog.dismiss();
-        if (backCommand != null) backCommand.run();
     }
 
     /** ">": the next window in a fixed order; dimmed where there is none. */
@@ -260,18 +290,24 @@ final class Tui {
 
     private void goForward() {
         if (nextCommand == null) return;
-        dialog.dismiss();
-        nextCommand.run();
+        swap(nextCommand);
     }
 
     /** The window's main action: a row like the others, kept in view below them. */
     Tui primary(String text, Runnable command) {
-        footer.addView(row(Palette.title(text), () -> {
+        View row = row(Palette.title(text), () -> {
             dialog.dismiss();
             command.run();
-        }), 0, new LinearLayout.LayoutParams(-1, -2));
+        });
+        if (row instanceof TextView) primaryRow = (TextView) row;
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = theme.dp(6);
+        footer.addView(row, 0, p);
         return this;
     }
+
+    /** The main action's row, once there is one: a window may draw it in its own way. */
+    TextView primaryRow;
 
     /** A number with [-] and [+] beside it; the window stays open. */
     Tui stepper(String name, int start, int step, int least, int most, Number set) {
@@ -361,10 +397,7 @@ final class Tui {
 
     /** An item whose text is the user's own: shown as typed. */
     Tui exact(String text, Runnable command) {
-        View row = row(text, () -> {
-            dialog.dismiss();
-            command.run();
-        });
+        View row = row(text, () -> swap(command));
         if (branch != null) branch.add(row);
         rows.addView(row, new LinearLayout.LayoutParams(-1, -2));
         return this;
@@ -565,7 +598,7 @@ final class Tui {
             if (event.getAction() == android.view.KeyEvent.ACTION_UP && !event.isCanceled()) goBack();
             return true;
         });
-        if (!theme.animations) dialog.getWindow().setWindowAnimations(0);
+        if (!theme.animations || swapping) dialog.getWindow().setWindowAnimations(0);
         if (typing) {
             dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
                     | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);

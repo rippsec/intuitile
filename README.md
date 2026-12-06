@@ -13,6 +13,8 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
 - **Hold a widget** to make it bigger or smaller, taller or shorter (room above and below, the text keeps its size), move it up or down, or remove it; changes show as you tap.
   The clock, status row, media and pinned apps also offer their own *settings* there.
   Widgets are evenly spaced; add **gap** widgets (as many as you like) where you want more room.
+  A **fill gap** takes the room the others leave (shared evenly with any other fill gap), so the widgets keep
+  their own size: one above and one below the clock keep it centred whatever is added around it.
 - **Spaces window:** every space and its widgets as one tree. Tap a space to fold or unfold it (folded ones
   show how many widgets they hold), hold it to rename it, make it home or delete it. Tap a widget for its
   options, drag `≡` (on the right) to move a widget, also into another space, or a whole space with its
@@ -83,14 +85,16 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   Startpage or Bing; an address is opened directly), or is shared to an installed AI app (Claude, Gemini,
   ChatGPT and others) or any app you pick. Tap the line under the box to switch. The page can be turned off.
 - Lists that can be rearranged are dragged by their `≡` handle.
-- Menus have one look: the title bar holds `[< | >]`: back (as Android's Back), and the next settings window
-  in turn (Settings, Look, Theme, Colors, ... round and round),
+- Menus have one look: the title bar holds `[< | >]` on the left: back (as Android's Back), and the next settings
+  window in turn (Settings, Look, Theme, Colors, ... round and round), and `[x]` on the right to close it. The next
+  window is up before the last one goes, so nothing behind them can be tapped by mistake;
   everything else is plain rows with names on the left and values on the right; hex colors are shown in
   their own color. A section's options are set in by a tab, and *search...* stays at the top. The bar's modules, the gaps, the line width and the widget background opacity
   change on screen as you set them.
 - **Colors:** widget background, text, dim text, accent, and the solid wallpaper color. A wallpaper picture can
-  also be darkened. Every color is picked the same way: a square for saturation and brightness, a hue bar, the
-  hex code, and swatches to start from (the theme's colors, the last ones used, the wallpaper picture's).
+  also be darkened. The widget background has its opacity right below the picker. The solid wallpaper follows
+  the widget background only until either is changed: from then on each keeps its own color. Every color is picked the same way: a square for saturation and brightness, a hue bar, the
+  hex code on its own color, *use this color* filled with it, and swatches to start from (the theme's colors, the last ones used, the wallpaper picture's).
 - **Text size** (Look, 70 to 150%): every text at once, widgets, app lists, the bar and menus. A widget made
   bigger or smaller by holding it keeps that step on top. The app list's search hint shrinks to fit when a
   wide font or a large size leaves it too little room.

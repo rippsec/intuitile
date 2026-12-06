@@ -703,14 +703,21 @@ public final class Main extends Activity {
         for (int i = 0; i < page.getChildCount(); i++) {
             if (!boxesOf(page.getChildAt(i)).isEmpty()) units.add(page.getChildAt(i));
         }
-        boolean lists = false;
-        for (View u : units) for (HoldBox b : boxesOf(u)) lists |= fills((String) b.getTag());
+        boolean lists = false, springs = false;
+        for (View u : units) {
+            for (HoldBox b : boxesOf(u)) {
+                lists |= fills((String) b.getTag());
+                springs |= isFill((String) b.getTag());
+            }
+        }
         // without lists, the tallest line grows into the room that is left
         View tallest = null;
         int most = -1;
         int width = getResources().getDisplayMetrics().widthPixels - 2 * theme.gap("gapSides");
         for (View u : units) {
-            if (u instanceof HoldBox && ((String) u.getTag()).startsWith("gap:")) continue;
+            if (u instanceof HoldBox && (((String) u.getTag()).startsWith("gap:") || isFill((String) u.getTag()))) {
+                continue;
+            }
             u.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             int h = u.getMeasuredHeight();
@@ -730,9 +737,9 @@ public final class Main extends Activity {
             LinearLayout.LayoutParams up = (LinearLayout.LayoutParams) unit.getLayoutParams();
             up.topMargin = i == 0 ? 0 : theme.gap("gapBetween");
             boolean fill = false;
-            for (HoldBox b : boxesOf(unit)) fill |= fills((String) b.getTag());
-            // app lists split the room evenly; otherwise the tallest line takes it
-            boolean lineStretched = fill || !lists && unit == tallest;
+            for (HoldBox b : boxesOf(unit)) fill |= fills((String) b.getTag()) || isFill((String) b.getTag());
+            // app lists and fill gaps split the room evenly; otherwise the tallest line takes it
+            boolean lineStretched = fill || !lists && !springs && unit == tallest;
             up.weight = lineStretched ? 1 : 0;
             unit.setLayoutParams(up);
             List<HoldBox> inRow = boxesOf(unit);
@@ -756,6 +763,11 @@ public final class Main extends Activity {
         View view = box.getChildAt(0);
         // gaps and android widgets size themselves
         if (((String) box.getTag()).startsWith("gap:")) return;
+        if (isFill((String) box.getTag())) {
+            view.getLayoutParams().height = -1;
+            view.requestLayout();
+            return;
+        }
         view.getLayoutParams().height = stretched ? -1 : -2;
         if (view instanceof LinearLayout) {
             LinearLayout column = (LinearLayout) view;
@@ -803,7 +815,8 @@ public final class Main extends Activity {
     }
 
     private static boolean sizedByHeight(String name) {
-        return name.equals("sketch") || name.startsWith("gap:") || name.startsWith("android:") || fills(name);
+        return name.equals("sketch") || name.startsWith("gap:") || isFill(name) || name.startsWith("android:")
+                || fills(name);
     }
 
     private float factor(String name) {
@@ -918,7 +931,7 @@ public final class Main extends Activity {
         Layout.Space space = layout.where(name);
         if (space == null) return;
         Tui w = new Tui(this, theme, widgets.label(name));
-        if (!fills(name)) { // lists and terminals always fill their space
+        if (!fills(name) && !isFill(name)) { // lists and terminals always fill their space
             w.again("[+] bigger", () -> step(box, name, 1));
             w.again("[-] smaller", () -> step(box, name, -1));
         }
@@ -969,6 +982,14 @@ public final class Main extends Activity {
             TextView set = button("set up: " + widgets.label(name));
             set.setOnClickListener(v -> widgets.restore(name, layout.where(name).name));
             return set;
+        }
+        if (isFill(name)) {
+            // empty: it takes the room the other widgets leave, shared with any other fill gap
+            View fill = new View(this);
+            fill.setMinimumHeight(0);
+            fill.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
+            fill.setContentDescription("Fill gap");
+            return fill;
         }
         if (name.startsWith("gap:")) {
             // empty, but it has a size and can be held like any widget
@@ -1754,6 +1775,11 @@ public final class Main extends Activity {
         all.addAll(tiles);
         if (up != null) all.add(up);
         return all;
+    }
+
+    /** An empty widget that takes the room left over, so the others keep their place. */
+    static boolean isFill(String widget) {
+        return widget.startsWith("fill:");
     }
 
     static boolean isList(String widget) {

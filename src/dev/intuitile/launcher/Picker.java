@@ -28,6 +28,9 @@ final class Picker extends LinearLayout {
     private final Hue hue;
     private final android.widget.EditText hex;
     private boolean writing;
+    /** Hears every change of the colour. */
+    interface Change { void changed(int colour); }
+    Change change;
 
     Picker(Context c, Theme theme, int role) {
         this(c, theme, role, theme.colour(role));
@@ -53,6 +56,7 @@ final class Picker extends LinearLayout {
         hex = new android.widget.EditText(c);
         hex.setTypeface(theme.mono);
         hex.setTextSize(16);
+        hex.setPadding(theme.dp(10), theme.dp(6), theme.dp(10), theme.dp(6));
         theme.cursor(hex);
         hex.setTextColor(theme.fg);
         hex.setSingleLine(true);
@@ -122,12 +126,20 @@ final class Picker extends LinearLayout {
     }
 
     private void redraw() {
+        int colour = colour();
         // not while it is being typed in, or the cursor would jump
         if (!hex.hasFocus()) {
             writing = true;
-            hex.setText(Palette.hex(colour()));
+            hex.setText(Palette.hex(colour));
             writing = false;
         }
+        // the code on its own colour, as nvim shows colour codes
+        GradientDrawable back = new GradientDrawable();
+        back.setColor(colour);
+        back.setCornerRadius(theme.dp(4));
+        hex.setBackground(back);
+        hex.setTextColor(Palette.light(colour) ? 0xff000000 : 0xffffffff);
+        if (change != null) change.changed(colour);
         square.invalidate();
         hue.invalidate();
     }
