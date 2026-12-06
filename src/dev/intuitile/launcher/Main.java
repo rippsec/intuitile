@@ -94,6 +94,7 @@ public final class Main extends Activity {
         @Override public String label() { return label; }
         @Override public long installed() { return installed; }
         @Override public int launches() { return counts.getInt(id, 0); }
+        @Override public long opened() { return opened.getLong(id, 0); }
     }
 
     /** A line of an app list: an app, a note, or a heading that opens and closes. */
@@ -144,6 +145,8 @@ public final class Main extends Activity {
     private SharedPreferences prefs;
     private Pins pins;
     private SharedPreferences counts;
+    /** When each app was last opened from here, kept on this phone only, like the counts. */
+    private SharedPreferences opened;
     private SharedPreferences renames;
     private Sort sort;
     private MediaBar media;
@@ -199,6 +202,7 @@ public final class Main extends Activity {
         appIcons = new AppIcons(launcher, getResources(), theme, this::redrawIcons);
         prefs = getSharedPreferences("launcher", MODE_PRIVATE);
         counts = getSharedPreferences("launches", MODE_PRIVATE);
+        opened = getSharedPreferences("opened", MODE_PRIVATE);
         renames = getSharedPreferences("names", MODE_PRIVATE);
         sort = Sort.valueOf(prefs.getString("sort", Sort.NAME_AZ.name()));
 
@@ -2194,6 +2198,7 @@ public final class Main extends Activity {
             launcher.startMainActivity(app.component, app.user, null, null);
             MediaAccess.opened(this, app.sender());
             counts.edit().putInt(app.id, app.launches() + 1).apply();
+            opened.edit().putLong(app.id, System.currentTimeMillis()).apply();
         } catch (ActivityNotFoundException | SecurityException e) {
             Toast.makeText(this, "Cannot open " + app.label + ": " + e.getMessage(), Toast.LENGTH_LONG).show();
         }

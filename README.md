@@ -77,7 +77,8 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   Tap the weather to open your weather app.
 - **Media controls:** title, progress bar (tap or drag to seek) and previous / play / next for whatever is playing; tap the title to open the player.
   Android requires **notification access** for this (tap the hint on the home screen).
-- **Sorting:** name A-Z or Z-A, newest installed, or most used (counts only launches made from this launcher).
+- **Sorting:** name A-Z or Z-A, newest installed, most used, or recently opened (both count only launches made
+  from this launcher).
 - **Swipe right:** search the web. What you type opens in your default browser (DuckDuckGo, Google, Brave,
   Startpage or Bing; an address is opened directly), or is shared to an installed AI app (Claude, Gemini,
   ChatGPT and others) or any app you pick. Tap the line under the box to switch. The page can be turned off.

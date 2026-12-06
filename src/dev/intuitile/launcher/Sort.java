@@ -8,13 +8,16 @@ enum Sort {
     NAME_AZ("a-z", "Name A-Z"),
     NAME_ZA("z-a", "Name Z-A"),
     DATE("new", "Newest installed"),
-    USAGE("used", "Most used");
+    USAGE("used", "Most used"),
+    RECENT("last", "Recently opened");
 
     /** What a comparison needs to know about an app. */
     interface Item {
         String label();
         long installed();
         int launches();
+        /** When it was last opened from here, in milliseconds; 0 if never. */
+        default long opened() { return 0; }
     }
 
     final String tag, title;
@@ -35,6 +38,10 @@ enum Sort {
             };
             case USAGE: return (a, b) -> {
                 int c = Integer.compare(b.launches(), a.launches());
+                return c != 0 ? c : name.compare(a, b);
+            };
+            case RECENT: return (a, b) -> {
+                int c = Long.compare(b.opened(), a.opened());
                 return c != 0 ? c : name.compare(a, b);
             };
             default: return name;

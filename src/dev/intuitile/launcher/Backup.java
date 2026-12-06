@@ -53,7 +53,7 @@ final class Backup {
         if (e.file.equals("launcher")) {
             if (e.key.equals("allFolded")) return flag(e);
             if (e.key.equals("pins")) return e.type.equals("s") && v.length() <= 20000;
-            return e.key.equals("sort") && e.type.equals("s") && v.matches("NAME_AZ|NAME_ZA|DATE|USAGE");
+            return e.key.equals("sort") && e.type.equals("s") && v.matches("NAME_AZ|NAME_ZA|DATE|USAGE|RECENT");
         }
         if (!e.file.equals("ui")) return false;
         if (FLAGS.contains(e.key)) return flag(e);
