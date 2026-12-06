@@ -18,6 +18,8 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
 - **Endless swiping** (Layout, off by default): past the last space comes the first again.
 - **Gaps:** the edges either uniform (one value) or free (top, bottom, sides), and between widgets on its own.
   The tallest widget in a space grows into the room that is left; app list widgets share it evenly.
+- **Side by side:** hold a widget and choose *beside the one before* to tile it to the right of the widget
+  above it; *wider* and *narrower* set its share of the row, live.
 - **Widgets here** lists a space's widgets in order: drag `≡` to move, `[x]` to remove, tap for settings.
   **Add widgets** is its own window.
 - **Notifications** widget: tap the heading to show the icons of the apps with something unread (scroll
@@ -31,13 +33,28 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   `allow-external-apps = true` in Termux's `termux.properties`); the Play build takes no commands from other
   apps, so the command is copied and Termux opened for you to paste. Connections stay on the phone and are
   not exported.
+- **Terminal** widgets (*Add widgets* → `[+] terminal`, as many as you like): a terminal tiled into a space,
+  like a terminal window in bspwm. It lists the saved connections that are `ssh` commands; tap one and the
+  session opens right in the tile, with its own SSH client (no Termux needed). Type with the phone's keyboard;
+  the key row adds ESC, TAB, CTRL, ALT, `- / | ~` and arrows (held arrows repeat). Drag up and down to scroll
+  back (in full screen programs such as `less` or `vim` it moves as the arrows do); drag sideways to change
+  space. The title row has keyboard, full screen and disconnect buttons; Back leaves full screen. A tile too small to type in goes full screen by itself when the keyboard opens. Holding the
+  terminal gives paste, copy and text size; holding its title row gives the widget's panel. Sessions keep
+  running while you use other spaces or apps, until the shell ends.
+  - SSH: ECDH P-256 key exchange, AES-CTR with HMAC-SHA2 (encrypt-then-MAC first), host keys Ed25519 (where
+    Android offers it), ECDSA or RSA. Strict key exchange (the Terrapin fix) when the server offers it.
+  - The first time a computer is met, its key fingerprint is shown and you type `yes`, as with ssh; a changed
+    key is refused with a warning. *Known computers* in the widget's settings forgets one.
+  - Log in with a password (asked in the terminal, never saved) or with *this phone's key*: an ECDSA key made in
+    Android's keystore that cannot be copied off the phone. Add the line it shows to `authorized_keys` in the `.ssh` folder of your home on each computer.
 - **World clock** widget: the time in cities you pick from Android's own list (offline), with the weekday.
 - **Animations** are off by default (under *Look*): pages and windows appear at once.
 - Hold an empty spot and choose **Layout** for the static bar, tiled pages and gaps.
 - **Bar** (on by default): like polybar, a boxed line as wide as the widgets on every space, always below
   Android's status bar and the camera. Hold it to choose and order its modules: time, notifications `*`,
   camera and microphone (red while an app uses them), ringer, network (tap for the network panel),
-  volume (with a level bar; tap to mute or unmute; hold and slide a little, up and down or sideways as chosen), brightness (hold and slide), weather
+  volume (tap to mute or unmute) and brightness (tap to switch Night Light) with level bars: slide on the level bar
+  at once, slide up or down on the icon, or hold and slide (up and down or sideways as chosen), weather
   (icon, icon and temperature, or temperature, in °C or °F), lamp, battery and a gear for the settings.
   The first sits on the left, the others on the right, sliding sideways if they do not all fit. Icons only unless you choose to show the battery %.
   Holding the thin strip above the bar opens the same menu as holding an empty spot. Tap the `*` for a second row with the
@@ -114,8 +131,9 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
 | Notification access | media controls and notification marks; never reads notification text | optional |
 | Accessibility service | locking the screen on double tap, nothing else | optional |
 | Modify system settings | the brightness slider only | optional |
+| Write secure settings | switching Night Light straight from the bar (a moon shows while it is on); Android only allows it once you give it over adb: `adb shell pm grant dev.intuitile.launcher android.permission.WRITE_SECURE_SETTINGS` | optional |
 | Approximate location | local weather, rounded to about 10 km before it is sent | optional |
-| Internet | the weather lookup, nothing else | |
+| Internet | the weather lookup and terminal connections, nothing else | |
 | Network state | the Wi-Fi or mobile icon in fullscreen mode | |
 | Request uninstall | the uninstall menu entry; Android always asks to confirm | |
 

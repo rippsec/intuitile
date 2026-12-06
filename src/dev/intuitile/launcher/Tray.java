@@ -44,11 +44,14 @@ final class Tray extends LinearLayout {
         float value;
         Level(Context c) { super(c); }
         @Override protected void onDraw(android.graphics.Canvas c) {
+            // a slim bar in the middle of a wider column: the column is what the finger hits
             android.graphics.Paint p = new android.graphics.Paint();
+            float w = theme.dp(5), left = (getWidth() - w) / 2, top = (getHeight() - theme.dp(18)) / 2f;
+            float h = theme.dp(18);
             p.setColor(theme.press);
-            c.drawRect(0, 0, getWidth(), getHeight(), p);
+            c.drawRect(left, top, left + w, top + h, p);
             p.setColor(volume != null && this == volumeLevel && muted() ? theme.dim : theme.fg);
-            c.drawRect(0, getHeight() * (1 - value), getWidth(), getHeight(), p);
+            c.drawRect(left, top + h * (1 - value), left + w, top + h, p);
         }
     }
 
@@ -210,7 +213,7 @@ final class Tray extends LinearLayout {
                 Math.round(f * a.getStreamMaxVolume(AudioManager.STREAM_MUSIC)), 0);
     }
 
-    /** Volume mutes or unmutes; brightness switches adaptive on or off. */
+    /** Volume mutes or unmutes; brightness switches Night Light. */
     private void tap(boolean sound) {
         Context c = getContext();
         if (sound) {
@@ -238,13 +241,33 @@ final class Tray extends LinearLayout {
                     a.setStreamMute(AudioManager.STREAM_MUSIC, true);
                 }
             }
-        } else if (Sliders.mayWrite(c)) {
-            boolean auto = adaptive();
-            Settings.System.putInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE,
-                    auto ? Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
-                            : Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC);
+        } else {
+            toggleNight();
         }
         draw();
+    }
+
+    static final String NIGHT = "night_display_activated";
+
+    private boolean night() {
+        return Settings.Secure.getInt(getContext().getContentResolver(), NIGHT, 0) == 1;
+    }
+
+    /**
+     * Night Light on or off, at once. Android lets only apps given WRITE_SECURE_SETTINGS
+     * change it (once, over adb); without that a note says how, and nothing opens.
+     */
+    private void toggleNight() {
+        Context c = getContext();
+        if (c.checkCallingOrSelfPermission("android.permission.WRITE_SECURE_SETTINGS")
+                == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            Settings.Secure.putInt(c.getContentResolver(), NIGHT, night() ? 0 : 1);
+            draw();
+            return;
+        }
+        android.widget.Toast.makeText(c, "Android needs this once, from a computer: adb shell pm grant "
+                + c.getPackageName() + " android.permission.WRITE_SECURE_SETTINGS",
+                android.widget.Toast.LENGTH_LONG).show();
     }
 
     private boolean adaptive() {
@@ -252,7 +275,10 @@ final class Tray extends LinearLayout {
                 0) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC;
     }
 
-    /** Tap for one thing; hold, then slide up or down to change the level. */
+    /**
+     * Tap for one thing. Slide on the level bar at once, or on the icon along the
+     * slider's way (or after holding, either way) to change the level.
+     */
     private View control(Context c, TextView icon, boolean sound) {
         LinearLayout box = new LinearLayout(c);
         box.setGravity(Gravity.CENTER_VERTICAL);
@@ -260,16 +286,15 @@ final class Tray extends LinearLayout {
         Level level = new Level(c);
         if (sound) volumeLevel = level;
         else lightLevel = level;
-        LayoutParams thin = new LayoutParams(theme.dp(3), theme.dp(16));
-        thin.leftMargin = theme.dp(1);
-        thin.rightMargin = theme.dp(3);
+        LayoutParams thin = new LayoutParams(theme.dp(16), -1);
+        thin.rightMargin = theme.dp(2);
         box.addView(level, thin);
         TextView shown = style(new TextView(c));
         shown.setVisibility(GONE);
         box.addView(shown);
         box.setGravity(Gravity.CENTER);
-        box.setContentDescription(sound ? "Volume: tap to mute, hold and slide to change"
-                : "Brightness: hold and slide to change");
+        box.setContentDescription(sound ? "Volume: tap to mute, slide to change"
+                : "Brightness: tap for Night Light, slide to change");
         int slop = android.view.ViewConfiguration.get(c).getScaledTouchSlop();
         float[] from = new float[3]; // where the finger went down (x, y), the level then
         android.util.DisplayMetrics screen = c.getResources().getDisplayMetrics();
@@ -282,22 +307,37 @@ final class Tray extends LinearLayout {
             shown.setText(Math.round(from[2] * 100) + "%");
             shown.setVisibility(VISIBLE);
         };
+        boolean[] slid = {false}; // sliding began without a hold
         box.setOnTouchListener((v, e) -> {
             switch (e.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_DOWN:
                     from[0] = e.getRawX();
                     from[1] = e.getRawY();
-                    held[0] = false;
+                    held[0] = slid[0] = false;
+                    if (e.getX() >= level.getLeft() - theme.dp(4)) {
+                        // on the level bar: it slides from the first move, nothing to wait for
+                        hold.run();
+                        slid[0] = true;
+                        return true;
+                    }
                     box.postDelayed(hold, android.view.ViewConfiguration.getLongPressTimeout());
                     return true;
                 case android.view.MotionEvent.ACTION_MOVE:
+                    boolean across = theme.prefs.getString("sliderAxis", "vertical").equals("horizontal");
                     if (!held[0]) {
-                        if (Math.hypot(e.getRawX() - from[0], e.getRawY() - from[1]) > slop) {
+                        float dx = e.getRawX() - from[0], dy = e.getRawY() - from[1];
+                        if (Math.hypot(dx, dy) > slop) {
                             box.removeCallbacks(hold);
+                            // up or down on the icon slides it too; sideways is left to the bar,
+                            // which scrolls that way
+                            if (!across && Math.abs(dy) > Math.abs(dx)) {
+                                hold.run();
+                                slid[0] = true;
+                                from[1] = e.getRawY();
+                            }
                         }
                         return true;
                     }
-                    boolean across = theme.prefs.getString("sliderAxis", "vertical").equals("horizontal");
                     // up or right is more; a short move goes a long way: the whole range
                     // in about a fingertip's travel, as there is little room above the bar
                     float moved = across ? e.getRawX() - from[0] : from[1] - e.getRawY();
@@ -309,12 +349,12 @@ final class Tray extends LinearLayout {
                 case android.view.MotionEvent.ACTION_UP:
                 case android.view.MotionEvent.ACTION_CANCEL:
                     box.removeCallbacks(hold);
-                    // brightness does nothing on a tap: only holding changes it
-                    if (sound && !held[0] && e.getActionMasked() == android.view.MotionEvent.ACTION_UP
-                            && Math.hypot(e.getRawX() - from[0], e.getRawY() - from[1]) <= slop) {
-                        tap(true);
+                    boolean still = Math.hypot(e.getRawX() - from[0], e.getRawY() - from[1]) <= slop;
+                    if ((!held[0] || slid[0]) && still
+                            && e.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+                        tap(sound);
                     }
-                    held[0] = false;
+                    held[0] = slid[0] = false;
                     shown.setVisibility(GONE);
                     return true;
                 default:
@@ -342,6 +382,8 @@ final class Tray extends LinearLayout {
                     Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS), false, brightnessWatch);
             c.getContentResolver().registerContentObserver(
                     Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS_MODE), false, brightnessWatch);
+            c.getContentResolver().registerContentObserver(
+                    Settings.Secure.getUriFor(NIGHT), false, brightnessWatch);
         }
         if (camera != null) {
             // a camera that is "unavailable" is one some app has open
@@ -432,7 +474,9 @@ final class Tray extends LinearLayout {
         }
         if (light != null) {
             float b = level(false);
-            light.setText(Format.glyph(adaptive() ? 0xF00E1 : b < 0.34f ? 0xF00DE : b < 0.67f ? 0xF00DF : 0xF00E0));
+            // a moon while Night Light is on
+            light.setText(Format.glyph(night() ? 0xF0594 : adaptive() ? 0xF00E1
+                    : b < 0.34f ? 0xF00DE : b < 0.67f ? 0xF00DF : 0xF00E0));
             lightLevel.value = b;
             lightLevel.invalidate();
         }

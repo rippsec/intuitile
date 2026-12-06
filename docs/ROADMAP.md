@@ -52,10 +52,15 @@ status line in fullscreen mode, backup and restore.
 | History widget | Recent and most used from the same data; score = sum of `exp(-age / half life)` over launches | Without usage access, only launches from here are known | M |
 | Gallery widget | A few recent pictures, tap to open | Needs photo access, or the user picks a folder | M |
 | File widget | Browse one folder chosen with `ACTION_OPEN_DOCUMENT_TREE` | Avoid the all-files permission | M |
+| Terminal widget | Done: its own SSH client and terminal, tiled into a space, full screen on demand | Local shell would need a pseudo terminal (native code): ssh only for now | |
+| Night Light without a computer | Today the bar switches it after a one time `adb shell pm grant ... WRITE_SECURE_SETTINGS`. Next: ask Shizuku for it, or pair with the phone's own Wireless debugging | Shizuku is another app and must be started after each reboot; pairing means writing adb's pairing protocol here | M |
 | Security widgets | VPN on or off (`NetworkCapabilities.TRANSPORT_VPN`), private DNS name, buttons that open chosen security apps | A launcher cannot edit the hosts file (needs root) or truly lock apps | M |
 | Hidden apps ("vault") | Hide chosen apps from lists and search | This is hiding, not protection; use Android's private space or a work profile for that | S |
 
 ## Phase 4: tiling inside a space
+
+Done as a first step: a widget can sit **beside** the one before it (hold it, *beside the one before*), with
+*wider* and *narrower* setting its share of the row.
 
 A space becomes a binary tree, as in bspwm: each node splits horizontally or vertically with a ratio, each
 leaf holds a widget. Hold a widget to split, swap, rotate, resize the ratio or focus it full screen. The

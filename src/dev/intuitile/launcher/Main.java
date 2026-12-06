@@ -469,6 +469,7 @@ public final class Main extends Activity {
     }
 
     @Override protected void onDestroy() {
+        TerminalWidget.forget();
         closeWindow();
         appIcons.close();
         launcher.unregisterCallback(packages);
@@ -535,6 +536,7 @@ public final class Main extends Activity {
 
     /** A launcher never exits: back returns to the clock. */
     @Override public void onBackPressed() {
+        if (TerminalWidget.leave()) return; // a full screen terminal goes back to its tile first
         pager.show(home(), true);
     }
 
@@ -556,7 +558,23 @@ public final class Main extends Activity {
         boolean centred = false;
         if (centred) page.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1));
         for (String name : space.widgets) {
-            View box = holdable(space.name, name);
+            HoldBox box = holdable(space.name, name);
+            View last = page.getChildCount() == 0 ? null : page.getChildAt(page.getChildCount() - 1);
+            if (beside(name) && last != null) {
+                // side by side with the widget before it, as a split in a tiling window manager
+                LinearLayout row;
+                if (last instanceof HoldBox) {
+                    row = new LinearLayout(this);
+                    row.setTag(ROW);
+                    page.removeView(last);
+                    row.addView(last, new LinearLayout.LayoutParams(0, -1, share((String) last.getTag())));
+                    page.addView(row, new LinearLayout.LayoutParams(-1, -2));
+                } else {
+                    row = (LinearLayout) last;
+                }
+                row.addView(box, new LinearLayout.LayoutParams(0, -1, share(name)));
+                continue;
+            }
             page.addView(box, new LinearLayout.LayoutParams(-1, -2));
         }
         if (centred) page.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1));
@@ -567,7 +585,7 @@ public final class Main extends Activity {
             page.addView(hint, centred ? 1 : 0);
         }
 
-        if (hasList(space)) return page;
+        if (hasList(space)) return page; // lists and terminals fill the space and scroll themselves
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
@@ -623,60 +641,105 @@ public final class Main extends Activity {
         getWindow().getDecorView().requestApplyInsets(); // the bar's distance from the top
     }
 
-    /** One gap between neighbours; when filling, the last widget takes what is left. */
+    static final String ROW = "row";
+
+    /** Whether a widget sits beside the one before it rather than under it. */
+    private boolean beside(String name) {
+        return theme.prefs.getBoolean("beside:" + name, false);
+    }
+
+    /** A widget's part of its row's width, 10 to 90. */
+    private int share(String name) {
+        return theme.prefs.getInt("share:" + name, 50);
+    }
+
+    /** The widgets of one line of a space: a single box, or the boxes of a row. */
+    private static List<HoldBox> boxesOf(View unit) {
+        List<HoldBox> all = new ArrayList<>();
+        if (unit instanceof HoldBox) all.add((HoldBox) unit);
+        else if (ROW.equals(unit.getTag())) {
+            ViewGroup row = (ViewGroup) unit;
+            for (int i = 0; i < row.getChildCount(); i++) all.add((HoldBox) row.getChildAt(i));
+        }
+        return all;
+    }
+
+    /**
+     * One gap between neighbours; when filling, the last widget takes what is left.
+     * A row of widgets side by side counts as one line.
+     */
     private void spaceOut(LinearLayout page) {
-        List<HoldBox> boxes = new ArrayList<>();
+        List<View> units = new ArrayList<>();
         for (int i = 0; i < page.getChildCount(); i++) {
-            if (page.getChildAt(i) instanceof HoldBox) boxes.add((HoldBox) page.getChildAt(i));
+            if (!boxesOf(page.getChildAt(i)).isEmpty()) units.add(page.getChildAt(i));
         }
         boolean lists = false;
-        for (HoldBox b : boxes) lists |= isList((String) b.getTag());
-        // without lists, the tallest widget grows into the room that is left
-        HoldBox tallest = null;
+        for (View u : units) for (HoldBox b : boxesOf(u)) lists |= fills((String) b.getTag());
+        // without lists, the tallest line grows into the room that is left
+        View tallest = null;
         int most = -1;
         int width = getResources().getDisplayMetrics().widthPixels - 2 * theme.gap("gapSides");
-        for (HoldBox b : boxes) {
-            if (((String) b.getTag()).startsWith("gap:")) continue;
-            b.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+        for (View u : units) {
+            if (u instanceof HoldBox && ((String) u.getTag()).startsWith("gap:")) continue;
+            u.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-            int h = b.getMeasuredHeight();
-            if (b.getTag().equals("pinned")) {
+            int h = u.getMeasuredHeight();
+            for (HoldBox b : boxesOf(u)) {
+                if (!b.getTag().equals("pinned")) continue;
                 int count = prefs.getString("pins", "").split("\n").length;
-                h = Math.min(count + 1, theme.prefs.getInt("pinnedRows", 6))
-                        * Math.round(dp(48) * factor("pinned"));
+                h = Math.max(h, Math.min(count + 1, theme.prefs.getInt("pinnedRows", 6))
+                        * Math.round(dp(48) * factor("pinned")));
             }
             if (h > most) {
                 most = h;
-                tallest = b;
+                tallest = u;
             }
         }
-        for (int i = 0; i < boxes.size(); i++) {
-            HoldBox box = boxes.get(i);
-            LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) box.getLayoutParams();
-            p.topMargin = i == 0 ? 0 : theme.gap("gapBetween");
-            String tag = (String) box.getTag();
-            // app lists split the room evenly; otherwise the last widget takes it
-            boolean stretched = isList(tag) || !lists && box == tallest;
-            p.weight = stretched ? 1 : 0;
-            box.setLayoutParams(p);
-            View view = box.getChildAt(0);
-            // gaps and android widgets size themselves
-            if (((String) box.getTag()).startsWith("gap:")) continue;
-            view.getLayoutParams().height = stretched ? -1 : -2;
-            if (view instanceof LinearLayout) {
-                LinearLayout column = (LinearLayout) view;
-                if (stretched && column.getOrientation() == LinearLayout.VERTICAL
-                        && !((String) box.getTag()).equals("sketch")) {
-                    column.setGravity(Gravity.CENTER);
+        for (int i = 0; i < units.size(); i++) {
+            View unit = units.get(i);
+            LinearLayout.LayoutParams up = (LinearLayout.LayoutParams) unit.getLayoutParams();
+            up.topMargin = i == 0 ? 0 : theme.gap("gapBetween");
+            boolean fill = false;
+            for (HoldBox b : boxesOf(unit)) fill |= fills((String) b.getTag());
+            // app lists split the room evenly; otherwise the tallest line takes it
+            boolean lineStretched = fill || !lists && unit == tallest;
+            up.weight = lineStretched ? 1 : 0;
+            unit.setLayoutParams(up);
+            List<HoldBox> inRow = boxesOf(unit);
+            for (int k = 0; k < inRow.size(); k++) {
+                HoldBox box = inRow.get(k);
+                if (unit != box) {
+                    // side by side: the gap between them, and each its share of the width
+                    LinearLayout.LayoutParams side = (LinearLayout.LayoutParams) box.getLayoutParams();
+                    side.leftMargin = k == 0 ? 0 : theme.gap("gapBetween");
+                    side.weight = share((String) box.getTag());
+                    side.height = -1;
+                    box.setLayoutParams(side);
                 }
-                // the drawing takes the extra room, not the space under it
-                if (((String) box.getTag()).equals("sketch")) {
-                    View pad = column.getChildAt(column.getChildCount() - 1);
-                    ((LinearLayout.LayoutParams) pad.getLayoutParams()).weight = stretched ? 1 : 0;
-                }
+                spaceOutBox(box, lineStretched || unit != box);
             }
-            view.requestLayout();
         }
+    }
+
+    /** Fits one widget's content to its box; stretched boxes fill their height. */
+    private void spaceOutBox(HoldBox box, boolean stretched) {
+        View view = box.getChildAt(0);
+        // gaps and android widgets size themselves
+        if (((String) box.getTag()).startsWith("gap:")) return;
+        view.getLayoutParams().height = stretched ? -1 : -2;
+        if (view instanceof LinearLayout) {
+            LinearLayout column = (LinearLayout) view;
+            if (stretched && column.getOrientation() == LinearLayout.VERTICAL
+                    && !((String) box.getTag()).equals("sketch")) {
+                column.setGravity(Gravity.CENTER);
+            }
+            // the drawing takes the extra room, not the space under it
+            if (((String) box.getTag()).equals("sketch")) {
+                View pad = column.getChildAt(column.getChildCount() - 1);
+                ((LinearLayout.LayoutParams) pad.getLayoutParams()).weight = stretched ? 1 : 0;
+            }
+        }
+        view.requestLayout();
     }
 
     /** A widget that opens its size and order panel when held. */
@@ -686,6 +749,8 @@ public final class Main extends Activity {
             @Override public boolean wanted(float y) {
                 // pinned apps have their own menu; an unlocked sketch is for drawing
                 if (name.equals("pinned") || isList(name)) return false;
+                // a terminal takes holds for itself; its title row opens this panel
+                if (TerminalWidget.is(name)) return y < dp(30);
                 return !name.equals("sketch") || theme.prefs.getBoolean("sketchLocked", true)
                         || y < dp(80);
             }
@@ -708,7 +773,7 @@ public final class Main extends Activity {
     }
 
     private static boolean sizedByHeight(String name) {
-        return name.equals("sketch") || name.startsWith("gap:") || name.startsWith("android:") || isList(name);
+        return name.equals("sketch") || name.startsWith("gap:") || name.startsWith("android:") || fills(name);
     }
 
     private float factor(String name) {
@@ -779,6 +844,20 @@ public final class Main extends Activity {
         v.setPadding(v.getPaddingLeft(), v.getPaddingTop() + by, v.getPaddingRight(), v.getPaddingBottom() + by);
     }
 
+    private boolean hasBeside(Layout.Space space) {
+        for (String w : space.widgets) if (beside(w)) return true;
+        return false;
+    }
+
+    /** A widget's part of its row's width, at once. */
+    private void widen(HoldBox box, String name, int by) {
+        int now = Math.max(10, Math.min(90, share(name) + by));
+        theme.prefs.edit().putInt("share:" + name, now).apply();
+        LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) box.getLayoutParams();
+        p.weight = now;
+        box.setLayoutParams(p);
+    }
+
     /** In dp. */
     private int gapHeight(String name) {
         return theme.prefs.getInt("size:" + name, 24);
@@ -791,6 +870,12 @@ public final class Main extends Activity {
         if (at + by < 0 || at + by >= space.widgets.size()) return;
         layout.shift(name, by);
         theme.prefs.edit().putString("layout", layout.text()).apply();
+        if (box.getParent() instanceof ViewGroup && ROW.equals(((ViewGroup) box.getParent()).getTag())
+                || hasBeside(space)) {
+            // rows are made while building: build again, with the panel open
+            rebuild("panel:" + name, space.name);
+            return;
+        }
         LinearLayout page = (LinearLayout) box.getParent();
         int index = page.indexOfChild(box);
         page.removeView(box);
@@ -803,13 +888,24 @@ public final class Main extends Activity {
         Layout.Space space = layout.where(name);
         if (space == null) return;
         Tui w = new Tui(this, theme, widgets.label(name));
-        if (!isList(name)) { // lists always fill their space
+        if (!fills(name)) { // lists and terminals always fill their space
             w.again("[+] bigger", () -> step(box, name, 1));
             w.again("[-] smaller", () -> step(box, name, -1));
         }
         if (!sizedByHeight(name) && !name.equals("pinned")) {
             w.again("[+] taller", () -> pad(box, name, 1));
             w.again("[-] shorter", () -> pad(box, name, -1));
+        }
+        if (space.widgets.indexOf(name) > 0) {
+            boolean side = beside(name);
+            w.item((side ? "[x] " : "[ ] ") + "beside the one before", () -> {
+                theme.prefs.edit().putBoolean("beside:" + name, !side).apply();
+                rebuild("panel:" + name, space.name);
+            });
+        }
+        if (box.getParent() instanceof ViewGroup && ROW.equals(((ViewGroup) box.getParent()).getTag())) {
+            w.again("[>] wider", () -> widen(box, name, 10));
+            w.again("[<] narrower", () -> widen(box, name, -10));
         }
         w.again("[^] move up", () -> shiftOnScreen(box, name, -1));
         w.again("[v] move down", () -> shiftOnScreen(box, name, 1));
@@ -852,6 +948,7 @@ public final class Main extends Activity {
             gap.setContentDescription("Gap");
             return gap;
         }
+        if (TerminalWidget.is(name)) return TerminalWidget.build(this, theme, name);
         switch (name) {
             case "apps tiled":
             case "work tiled":
@@ -1599,9 +1696,14 @@ public final class Main extends Activity {
         return widget.equals("apps tiled") || widget.equals("work tiled");
     }
 
-    /** The first app list widget in a space, if any. */
+    /** App lists and terminals: they take the room there is and scroll inside. */
+    static boolean fills(String widget) {
+        return isList(widget) || TerminalWidget.is(widget);
+    }
+
+    /** Whether a space holds a widget that fills it. */
     private static boolean hasList(Layout.Space space) {
-        for (String w : space.widgets) if (isList(w)) return true;
+        for (String w : space.widgets) if (fills(w)) return true;
         return false;
     }
 

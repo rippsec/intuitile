@@ -48,6 +48,9 @@ public class LayoutTest {
         w.put(w.newGap(), "h");
         w.put(w.newGap(), "h");
         check(w.where("gap:2") != null && w.newGap().equals("gap:3"), "several gaps");
+        w.put(w.newTerminal(), "h");
+        check(w.where("terminal:1") != null && w.newTerminal().equals("terminal:2"), "terminals");
+        check(Layout.parse(w.text()).where("terminal:1") != null, "terminal saved");
         check(Layout.parse(w.text()).text().equals(w.text()), "gaps are saved");
         System.out.println("LayoutTest ok");
     }

@@ -640,6 +640,11 @@ final class SettingsMenu {
             now.put(now.newGap(), name);
             save(now, "add:" + name, name);
         });
+        w.item("[+] terminal", () -> {
+            Layout now = layout();
+            now.put(now.newTerminal(), name);
+            save(now, "add:" + name, name);
+        });
         w.item("< back", () -> open(widgetsOf(name)));
         return w.show();
     }
@@ -762,12 +767,14 @@ final class SettingsMenu {
     /** Whether the hold panel of this widget offers settings of its own. */
     static boolean hasSettings(String name) {
         return name.equals("clock") || name.equals("media")
-                || name.equals("pinned") || name.equals("world clock") || name.equals("termux");
+                || name.equals("pinned") || name.equals("world clock") || name.equals("termux")
+                || TerminalWidget.is(name);
     }
 
     /** The settings that belong to one widget, reached by holding it. */
     private Dialog widgetSettings(String name) {
         String here = "widget:" + name;
+        if (TerminalWidget.is(name)) return terminalSettings(name);
         Tui w = window(Palette.title(name));
         switch (name) {
             case "clock":
@@ -777,12 +784,10 @@ final class SettingsMenu {
                 toggle(w, "nextAlarm", "next alarm", false, here);
                 break;
             case "termux":
-                List<Hosts.Host> hosts = TermuxWidget.hosts(activity.theme);
-                for (int i = 0; i < hosts.size(); i++) {
-                    int at = i;
-                    w.exact(hosts.get(i).name + "  >", () -> open(host(at)));
-                }
-                w.item("[+] add a connection >", () -> open(hostName(-1, "")));
+                w.item("connections >", () -> {
+                    connectionsFrom = "termux";
+                    open(connections());
+                });
                 w.note(TermuxWidget.direct(activity)
                         ? "Termux opens each one directly (allow it when asked)."
                         : "This Termux takes no commands from other apps: the command is copied "
@@ -818,6 +823,106 @@ final class SettingsMenu {
         return w.show();
     }
 
+    /** The widget whose settings led to the connections, for "< back"; null from a terminal's list. */
+    private static String connectionsFrom;
+
+    private void backFromConnections() {
+        if (connectionsFrom != null) open(widgetSettings(connectionsFrom));
+    }
+
+    /** The saved connections, shared by the Termux and terminal widgets. */
+    private Dialog connections() {
+        Tui w = window("Connections");
+        List<Hosts.Host> hosts = TermuxWidget.hosts(activity.theme);
+        for (int i = 0; i < hosts.size(); i++) {
+            int at = i;
+            w.exact(hosts.get(i).name + "  >", () -> open(host(at)));
+        }
+        w.item("[+] add a connection >", () -> open(hostName(-1, "")));
+        w.note("Terminals open \"ssh user@host -p port\" ones themselves; Termux runs any command.");
+        w.item("< back", this::backFromConnections);
+        return w.show();
+    }
+
+    private Dialog terminalSettings(String widget) {
+        Theme t = activity.theme;
+        Tui w = window("Terminal");
+        connectionsFrom = widget;
+        w.item("connections >", () -> open(connections()));
+        w.item("this phone's key >", () -> open(phoneKey()));
+        w.item("known computers >", () -> open(knownHosts()));
+        w.stepper("text size", t.prefs.getInt("termText", 12), 1, 7, 24,
+                value -> {
+                    t.prefs.edit().putInt("termText", value).apply();
+                    t.restyled();
+                });
+        w.note("Hold the terminal for paste, copy and text size; its title row for this panel.");
+        w.item("< back", () -> activity.widgetPanel(widget));
+        return w.show();
+    }
+
+    /** The key this phone logs in with: made and kept in Android's keystore. */
+    private Dialog phoneKey() {
+        Tui w = window("This phone's key");
+        Ssh.Signer key = Terminal.key();
+        if (key == null) {
+            w.note("Without a key, terminals ask for the password. A key never leaves this phone: "
+                    + "add its line to the computers' authorized_keys files instead.");
+            w.item("[+] make a key", () -> {
+                try {
+                    Terminal.makeKey();
+                } catch (java.security.GeneralSecurityException e) {
+                    toast("Could not make a key: " + e.getMessage());
+                }
+                open(phoneKey());
+            });
+        } else {
+            String line = Ssh.authorizedKey(key.publicKey(), "intuitile");
+            w.note("Add this line to authorized_keys (in .ssh, in your home folder) on each computer:");
+            w.note(line);
+            w.item("copy the line", () -> {
+                android.content.ClipboardManager clip = (android.content.ClipboardManager)
+                        activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                clip.setPrimaryClip(android.content.ClipData.newPlainText("ssh key", line));
+                toast("Copied");
+            });
+            w.item("[x] delete the key", () -> {
+                try {
+                    Terminal.forgetKey();
+                } catch (java.security.GeneralSecurityException | java.io.IOException e) {
+                    toast("Could not delete it: " + e.getMessage());
+                }
+                open(phoneKey());
+            });
+        }
+        w.item("< back", this::backFromConnections);
+        return w.show();
+    }
+
+    /** Server keys accepted so far; forgetting one makes the terminal ask again. */
+    private Dialog knownHosts() {
+        Tui w = window("Known computers");
+        SharedPreferences p = activity.theme.prefs;
+        String[] lines = p.getString("knownHosts", "").split("\n");
+        boolean any = false;
+        for (String line : lines) {
+            String[] part = line.split("\t");
+            if (part.length != 3) continue;
+            any = true;
+            w.exact("[x] " + part[0] + "  " + part[1], () -> {
+                StringBuilder kept = new StringBuilder();
+                for (String other : p.getString("knownHosts", "").split("\n")) {
+                    if (!other.isEmpty() && !other.equals(line)) kept.append(other).append('\n');
+                }
+                p.edit().putString("knownHosts", kept.toString()).apply();
+                open(knownHosts());
+            });
+        }
+        if (!any) w.note("None yet: a terminal asks the first time it meets a computer.");
+        w.item("< back", this::backFromConnections);
+        return w.show();
+    }
+
     private void saveHosts(List<Hosts.Host> all) {
         activity.theme.prefs.edit().putString("hosts", Hosts.save(all)).apply();
     }
@@ -825,7 +930,7 @@ final class SettingsMenu {
     /** One saved connection: rename, change its command, or remove it. */
     private Dialog host(int at) {
         List<Hosts.Host> all = TermuxWidget.hosts(activity.theme);
-        if (at >= all.size()) return widgetSettings("termux");
+        if (at >= all.size()) return connections();
         Hosts.Host h = all.get(at);
         Tui w = window(h.name);
         w.item("name  " + h.name, () -> open(hostName(at, h.name)));
@@ -833,9 +938,9 @@ final class SettingsMenu {
         w.item("[x] remove", () -> {
             all.remove(at);
             saveHosts(all);
-            apply("widget:termux");
+            apply("connections");
         });
-        w.item("< back", () -> open(widgetSettings("termux")));
+        w.item("< back", () -> open(connections()));
         return w.show();
     }
 
@@ -849,18 +954,18 @@ final class SettingsMenu {
             } else if (Hosts.valid(typed, all.get(at).command)) {
                 all.set(at, new Hosts.Host(typed, all.get(at).command));
                 saveHosts(all);
-                apply("widget:termux");
+                apply("connections");
             } else {
                 toast("A name on one line, up to 40 characters");
             }
         });
-        w.item("< back", () -> open(at < 0 ? widgetSettings("termux") : host(at)));
+        w.item("< back", () -> open(at < 0 ? connections() : host(at)));
         return w.show();
     }
 
     private Dialog hostCommand(int at, String name, String command) {
         Tui w = window(name + ": command");
-        w.note("Run in Termux, e.g. ssh user@host -p 22 or mosh user@host.");
+        w.note("e.g. ssh user@host -p 22 (terminals and Termux) or mosh user@host (Termux).");
         w.input(command, "ssh user@host", typed -> {
             if (!Hosts.valid(name, typed)) {
                 toast("A command on one line, up to 300 characters");
@@ -870,9 +975,9 @@ final class SettingsMenu {
             if (at < 0) all.add(new Hosts.Host(name, typed));
             else all.set(at, new Hosts.Host(name, typed));
             saveHosts(all);
-            apply("widget:termux");
+            apply("connections");
         });
-        w.item("< back", () -> open(at < 0 ? widgetSettings("termux") : host(at)));
+        w.item("< back", () -> open(at < 0 ? connections() : host(at)));
         return w.show();
     }
 
@@ -1315,6 +1420,11 @@ final class SettingsMenu {
             case "backing": open(choose("backing", "Text style", Theme.BACKINGS)); break;
             case "icons": open(appIcons()); break;
             case "widget": open(widgetSettings(space)); break;
+            case "panel": activity.widgetPanel(space); break;
+            case "connections":
+                if (!space.isEmpty()) connectionsFrom = space;
+                open(connections());
+                break;
             case "colors": open(colours()); break;
             case "wallpaper": open(wallpaper()); break;
             default: open(main());

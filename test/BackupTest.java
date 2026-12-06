@@ -25,6 +25,9 @@ public class BackupTest {
         check(ok("ui", "shade", "i", "90") && !ok("ui", "shade", "i", "91"), "shade range");
         check(ok("ui", "engine", "s", "app:com.example.ai") && !ok("ui", "engine", "s", "http://x"), "engine");
         check(!ok("ui", "clock", "s", "true") && !ok("pending", "list", "s", "x"), "types and files");
+        check(ok("ui", "beside:terminal:1", "z", "true") && ok("ui", "share:clock", "i", "60")
+                && !ok("ui", "share:clock", "i", "95") && !ok("ui", "share:clock", "i", "0"), "rows");
+        check(ok("ui", "termText", "i", "12") && !ok("ui", "termText", "i", "30"), "terminal text");
 
         Drawing d = new Drawing();
         Drawing.Stroke s = new Drawing.Stroke(Drawing.BOX, 0xff00ff00, 0.01f);
