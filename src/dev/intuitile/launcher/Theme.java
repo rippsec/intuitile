@@ -183,6 +183,16 @@ final class Theme {
         return dp(prefs.getInt(which, which.equals("gapSides") ? 32 : 12));
     }
 
+    /** A block cursor in the text colour, blinking as a terminal's does (Android 10 and newer). */
+    void cursor(android.widget.EditText field) {
+        if (android.os.Build.VERSION.SDK_INT < 29) return;
+        GradientDrawable block = new GradientDrawable();
+        block.setColor(fg);
+        block.setSize(Math.max(dp(2), Math.round(field.getTextSize() * 0.55f)), 1);
+        field.setTextCursorDrawable(block);
+        field.setCursorVisible(true);
+    }
+
     int dp(int v) {
         return Math.round(v * density);
     }

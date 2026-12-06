@@ -24,7 +24,7 @@ import java.util.List;
  */
 final class Tray extends LinearLayout {
     static final String[] MODULES = {"time", "notifications", "camera", "mic", "ringer", "network",
-            "volume", "brightness", "weather", "lamp", "battery", "settings"};
+            "volume", "brightness", "weather", "lamp", "battery", "spaces", "settings"};
 
     private final Theme theme;
     private TextView ringer, network, batteryIcon, percent, star;
@@ -35,7 +35,7 @@ final class Tray extends LinearLayout {
     private boolean plugged, listening;
     private int unread;
     /** Tapping the star: shows which apps have something unread. */
-    Runnable onStar, onSettings;
+    Runnable onStar, onSettings, onSpaces;
     private TextView volume, light, camera, mic;
     private Level volumeLevel, lightLevel;
 
@@ -149,6 +149,12 @@ final class Tray extends LinearLayout {
                 gear.setContentDescription("Launcher settings");
                 gear.setOnClickListener(v -> { if (onSettings != null) onSettings.run(); });
                 return gear;
+            case "spaces":
+                TextView spaces = icon(c);
+                spaces.setText(Format.glyph(0xEAE4));
+                spaces.setContentDescription("Spaces: add and arrange");
+                spaces.setOnClickListener(v -> { if (onSpaces != null) onSpaces.run(); });
+                return spaces;
             case "camera":
                 camera = icon(c);
                 camera.setText(Format.glyph(0xF0100));

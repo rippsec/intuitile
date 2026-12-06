@@ -31,6 +31,7 @@ final class WebPage {
         activity.web.setTypeface(theme.mono, Typeface.BOLD);
         theme.style(activity.web);
         activity.web.setTextSize(20);
+        theme.cursor(activity.web);
         activity.web.setTextColor(theme.fg);
         activity.web.setHintTextColor(theme.fg);
         activity.web.setBackground(null);

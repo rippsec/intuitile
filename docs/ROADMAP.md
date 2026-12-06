@@ -54,6 +54,7 @@ status line in fullscreen mode, backup and restore.
 | File widget | Browse one folder chosen with `ACTION_OPEN_DOCUMENT_TREE` | Avoid the all-files permission | M |
 | Terminal widget | Done: its own SSH client and terminal, tiled into a space, full screen on demand | Local shell would need a pseudo terminal (native code): ssh only for now | |
 | Night Light without a computer | Today the bar switches it after a one time `adb shell pm grant ... WRITE_SECURE_SETTINGS`. Next: ask Shizuku for it, or pair with the phone's own Wireless debugging | Shizuku is another app and must be started after each reboot; pairing means writing adb's pairing protocol here | M |
+| Other apps as tiles | Open apps at a tile's place: `ActivityOptions.setLaunchBounds` in freeform mode, or two at once with `FLAG_ACTIVITY_LAUNCH_ADJACENT` (split screen). The app runs in its own window over the launcher; the space only reserves its place | Needs the developer option *freeform windows* (and a reboot) on phones that do not declare `freeform_window_management`; a launcher cannot draw another app inside its own window | L |
 | Security widgets | VPN on or off (`NetworkCapabilities.TRANSPORT_VPN`), private DNS name, buttons that open chosen security apps | A launcher cannot edit the hosts file (needs root) or truly lock apps | M |
 | Hidden apps ("vault") | Hide chosen apps from lists and search | This is hiding, not protection; use Android's private space or a work profile for that | S |
 

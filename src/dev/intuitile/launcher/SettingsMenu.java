@@ -8,6 +8,7 @@ import android.content.SharedPreferences;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -49,9 +50,25 @@ final class SettingsMenu {
         jump = null;
         for (int i = 0; i < STEPS.length; i++) if (STEPS[i][1].equals(title)) step = i;
         String next = STEPS[(step + 1) % STEPS.length][0];
-        return new Tui(activity, activity.theme, title).search(() -> {
-            jump = "search";
-            open(search());
+        return new Tui(activity, activity.theme, title).search((text, into, close) -> {
+            List<Entry> all = entries();
+            List<String> words = new ArrayList<>();
+            for (Entry e : all) words.add(e.words);
+            for (int i : Find.matches(words, text)) {
+                Entry e = all.get(i);
+                TextView row = resultRow(e.name);
+                row.setOnClickListener(v -> {
+                    jump = "search";
+                    close.run();
+                    e.go.run();
+                });
+                into.addView(row, new LinearLayout.LayoutParams(-1, activity.theme.dp(46)));
+            }
+            if (into.getChildCount() == 0) {
+                TextView none = resultRow("nothing found");
+                none.setTextColor(activity.theme.dim);
+                into.addView(none, new LinearLayout.LayoutParams(-1, activity.theme.dp(46)));
+            }
         }).next(() -> {
             jump = next;
             show(next);
@@ -230,6 +247,23 @@ final class SettingsMenu {
     }
 
     private Dialog search() {
+        return search("");
+    }
+
+    private TextView resultRow(String name) {
+        TextView row = new TextView(activity);
+        row.setText(Palette.title(name));
+        row.setTypeface(activity.theme.mono);
+        row.setTextSize(16);
+        row.setTextColor(activity.theme.fg);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(activity.theme.dp(12), 0, activity.theme.dp(12), 0);
+        row.setBackground(activity.theme.pressable());
+        return row;
+    }
+
+    /** All settings by name; "start" is what was typed before the window opened. */
+    private Dialog search(String start) {
         Tui w = new Tui(activity, activity.theme, "Search settings").limit(7);
         List<Entry> all = entries();
         List<String> words = new ArrayList<>();
@@ -242,6 +276,9 @@ final class SettingsMenu {
         field.setHint(activity.theme.searchHint("what to change"));
         field.setSingleLine(true);
         field.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        activity.theme.cursor(field);
+        field.setText(start);
+        field.setSelection(start.length());
         LinearLayout found = new LinearLayout(activity);
         found.setOrientation(LinearLayout.VERTICAL);
         Dialog[] shown = new Dialog[1];
@@ -289,6 +326,10 @@ final class SettingsMenu {
         w.view(found);
         w.item("< back", () -> open(main()));
         shown[0] = w.show();
+        // the keyboard is up at once: searching is typing
+        shown[0].getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+                | android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        field.requestFocus();
         return shown[0];
     }
 
@@ -336,6 +377,10 @@ final class SettingsMenu {
         w.item("text style ..... " + Palette.title(t.prefs.getString("backing", Theme.BACKINGS[0])),
                 () -> open(choose("backing", "Text style", Theme.BACKINGS)));
         w.item("lines & frames . >", () -> open(lines()));
+        w.item("menu keyboard .. " + (t.prefs.getBoolean("menuKeyboard", false) ? "On" : "Off"), () -> {
+            t.prefs.edit().putBoolean("menuKeyboard", !t.prefs.getBoolean("menuKeyboard", false)).apply();
+            open(look());
+        });
         w.item("animations ..... " + (t.animations ? "On" : "Off"), () -> {
             t.prefs.edit().putBoolean("animations", !t.animations).apply();
             apply("look");
@@ -389,28 +434,60 @@ final class SettingsMenu {
         return d;
     }
 
+    /** Spaces whose widgets show in the tree; the others are folded. */
+    private static final java.util.Set<String> UNFOLDED = new java.util.HashSet<>();
+    private static boolean unfoldedOnce;
+
     private void fillTree(Tui w, LinearLayout tree, boolean[] changed,
             Go go) {
         tree.removeAllViews();
         Layout l = layout();
+        if (!unfoldedOnce) {
+            // the first time, the space being looked at is open
+            unfoldedOnce = true;
+            UNFOLDED.add(activity.currentSpace());
+        }
         for (Layout.Space s : l.spaces) {
-            TextView head = w.label(s.name + (s.name.equals(l.home()) ? "  [home]" : "") + "  >",
-                    activity.theme.fg);
-            head.setTypeface(activity.theme.mono, android.graphics.Typeface.BOLD);
-            head.setBackground(activity.theme.pressable());
+            boolean blank = s.kind.equals(Layout.BLANK), open = blank && UNFOLDED.contains(s.name);
+            LinearLayout head = new LinearLayout(activity);
+            head.setGravity(Gravity.CENTER_VERTICAL);
             head.setTag(new String[] {"space", s.name});
-            head.setOnClickListener(v -> go.to("space:" + s.name));
+            // drag the grip to move the whole space, its widgets with it
+            head.addView(spaceGrip(w, tree, head, s.name, () -> {
+                if (readSpaces(tree)) changed[0] = true;
+                fillTree(w, tree, changed, go);
+            }));
+            TextView fold = w.label(blank ? (open ? "\u25be" : "\u25b8") : " ", activity.theme.fg);
+            fold.setPadding(activity.theme.dp(4), 0, activity.theme.dp(4), 0);
+            if (blank) {
+                fold.setBackground(activity.theme.pressable());
+                fold.setContentDescription((open ? "Fold " : "Unfold ") + s.name);
+                fold.setOnClickListener(v -> {
+                    if (open) UNFOLDED.remove(s.name);
+                    else UNFOLDED.add(s.name);
+                    fillTree(w, tree, changed, go);
+                });
+            }
+            head.addView(fold, new LinearLayout.LayoutParams(activity.theme.dp(34), -2));
+            TextView name = w.label(s.name + (s.name.equals(l.home()) ? "  [home]" : "")
+                    + (blank && !open && !s.widgets.isEmpty() ? "  (" + s.widgets.size() + ")" : "") + "  >",
+                    activity.theme.fg);
+            name.setTypeface(activity.theme.mono, android.graphics.Typeface.BOLD);
+            name.setSingleLine(true);
+            name.setBackground(activity.theme.pressable());
+            name.setOnClickListener(v -> go.to("space:" + s.name));
+            head.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
             tree.addView(head);
-            if (!s.kind.equals(Layout.BLANK)) continue;
-            head.setPadding(head.getPaddingLeft(), head.getPaddingTop(), head.getPaddingRight(), 0);
+            if (!open) continue;
             for (String widget : s.widgets) {
                 LinearLayout row = new LinearLayout(activity);
+                row.setPadding(activity.theme.dp(34), 0, 0, 0); // under the fold arrow
                 row.addView(w.branchLine(false));
-                TextView name = w.label(activity.widgets().label(widget), activity.theme.fg);
-                name.setSingleLine(true);
-                name.setBackground(activity.theme.pressable());
-                name.setOnClickListener(v -> go.to("item:" + widget));
-                row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+                TextView item = w.label(activity.widgets().label(widget), activity.theme.fg);
+                item.setSingleLine(true);
+                item.setBackground(activity.theme.pressable());
+                item.setOnClickListener(v -> go.to("item:" + widget));
+                row.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
                 row.addView(w.handle(tree, row, widget, () -> {
                     if (readTree(tree)) changed[0] = true;
                     fillTree(w, tree, changed, go);
@@ -419,6 +496,7 @@ final class SettingsMenu {
                 tree.addView(row);
             }
             LinearLayout add = new LinearLayout(activity);
+            add.setPadding(activity.theme.dp(34), 0, 0, 0);
             add.addView(w.branchLine(true));
             add.addView(w.label("[+] add", activity.theme.dim), new LinearLayout.LayoutParams(0, -2, 1));
             add.setBackground(activity.theme.pressable());
@@ -428,10 +506,91 @@ final class SettingsMenu {
         }
     }
 
+    /** A space's rows in the tree: its heading and, when open, its widgets and "add". */
+    private static List<View> group(LinearLayout tree, View head) {
+        List<View> rows = new ArrayList<>();
+        for (int i = tree.indexOfChild(head); i < tree.getChildCount(); i++) {
+            View row = tree.getChildAt(i);
+            if (!rows.isEmpty() && ((String[]) row.getTag())[0].equals("space")) break;
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    private static int height(List<View> rows) {
+        int h = 0;
+        for (View v : rows) h += v.getHeight();
+        return Math.max(1, h);
+    }
+
+    /** "≡" on the left of a space: drag up or down past a neighbouring space to swap them. */
+    private View spaceGrip(Tui w, LinearLayout tree, View head, String name, Runnable dropped) {
+        TextView grip = w.label("\u2261", activity.theme.dim);
+        grip.setContentDescription("Drag " + name);
+        float[] from = {0};
+        grip.setOnTouchListener((v, e) -> {
+            int action = e.getActionMasked();
+            if (action == android.view.MotionEvent.ACTION_DOWN) {
+                from[0] = e.getRawY();
+                grip.getParent().requestDisallowInterceptTouchEvent(true);
+                head.setBackgroundColor(activity.theme.press);
+            } else if (action == android.view.MotionEvent.ACTION_MOVE) {
+                List<View> mine = group(tree, head);
+                int start = tree.indexOfChild(head), end = start + mine.size();
+                float dy = e.getRawY() - from[0];
+                if (dy > 0 && end < tree.getChildCount()) {
+                    List<View> next = group(tree, tree.getChildAt(end));
+                    int h = height(next);
+                    if (dy > h * 0.6f) {
+                        for (int i = 0; i < next.size(); i++) {
+                            tree.removeView(next.get(i));
+                            tree.addView(next.get(i), start + i);
+                        }
+                        from[0] += h;
+                    }
+                } else if (dy < 0 && start > 0) {
+                    int at = start - 1;
+                    while (at > 0 && !((String[]) tree.getChildAt(at).getTag())[0].equals("space")) at--;
+                    List<View> before = group(tree, tree.getChildAt(at));
+                    int h = height(before);
+                    if (-dy > h * 0.6f) {
+                        for (int i = 0; i < mine.size(); i++) {
+                            tree.removeView(mine.get(i));
+                            tree.addView(mine.get(i), at + i);
+                        }
+                        from[0] -= h;
+                    }
+                }
+            } else if (action == android.view.MotionEvent.ACTION_UP
+                    || action == android.view.MotionEvent.ACTION_CANCEL) {
+                head.setBackground(null);
+                tree.post(dropped);
+            }
+            return true;
+        });
+        return grip;
+    }
+
+    /** The order of the spaces from their headings; false if unchanged. */
+    private boolean readSpaces(LinearLayout tree) {
+        Layout l = layout();
+        List<String> order = new ArrayList<>();
+        for (int i = 0; i < tree.getChildCount(); i++) {
+            String[] tag = (String[]) tree.getChildAt(i).getTag();
+            if (tag[0].equals("space")) order.add(tag[1]);
+        }
+        String before = l.text();
+        java.util.Collections.sort(l.spaces, (a, b) -> order.indexOf(a.name) - order.indexOf(b.name));
+        if (l.text().equals(before)) return false;
+        activity.theme.prefs.edit().putString("layout", l.text()).apply();
+        return true;
+    }
+
     /** Takes the order from the rows; refused if a widget was dropped outside a blank space. */
     private boolean readTree(LinearLayout tree) {
         Layout l = layout();
         java.util.Map<String, List<String>> held = new java.util.HashMap<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
         Layout.Space under = null;
         for (int i = 0; i < tree.getChildCount(); i++) {
             String[] tag = (String[]) tree.getChildAt(i).getTag();
@@ -444,11 +603,16 @@ final class SettingsMenu {
                 }
                 if (!held.containsKey(under.name)) held.put(under.name, new ArrayList<>());
                 held.get(under.name).add(tag[1]);
+                seen.add(tag[1]);
             }
         }
         String before = l.text();
         for (Layout.Space s : l.spaces) {
+            // a folded space shows no rows: it keeps its widgets, and takes any dropped on it
+            List<String> kept = new ArrayList<>();
+            if (!UNFOLDED.contains(s.name)) for (String w : s.widgets) if (!seen.contains(w)) kept.add(w);
             s.widgets.clear();
+            s.widgets.addAll(kept);
             if (held.containsKey(s.name)) s.widgets.addAll(held.get(s.name));
         }
         if (l.text().equals(before)) return false;
@@ -1005,6 +1169,7 @@ final class SettingsMenu {
         field.setTextSize(16);
         field.setTextColor(activity.theme.fg);
         field.setHintTextColor(activity.theme.dim);
+        activity.theme.cursor(field);
         field.setHint(activity.theme.searchHint("city or region"));
         field.setSingleLine(true);
         field.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);

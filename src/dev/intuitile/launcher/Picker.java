@@ -45,6 +45,7 @@ final class Picker extends LinearLayout {
         hex = new android.widget.EditText(c);
         hex.setTypeface(theme.mono);
         hex.setTextSize(16);
+        theme.cursor(hex);
         hex.setTextColor(theme.fg);
         hex.setSingleLine(true);
         hex.setContentDescription("Hex color");

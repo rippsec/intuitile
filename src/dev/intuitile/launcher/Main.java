@@ -603,6 +603,7 @@ public final class Main extends Activity {
             return true;
         });
         t.onSettings = () -> new SettingsMenu(this).show("main");
+        t.onSpaces = () -> new SettingsMenu(this).show("spaces");
         t.onStar = () -> {
             barRow.setVisibility(barRow.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
             drawNoticeIcons();
@@ -1133,6 +1134,7 @@ public final class Main extends Activity {
         EditText field = new EditText(this);
         field.setTypeface(theme.mono);
         field.setTextSize(16);
+        theme.cursor(field);
         field.setTextColor(theme.fg);
         field.setHintTextColor(theme.dim);
         field.setHint(theme.searchHint("search"));
@@ -1225,6 +1227,7 @@ public final class Main extends Activity {
         drawer.search = search;
         search.setTypeface(theme.mono);
         search.setTextSize(20);
+        theme.cursor(search);
         search.setTextColor(theme.fg);
         search.setHintTextColor(theme.fg);
         search.setTypeface(theme.mono, Typeface.BOLD);

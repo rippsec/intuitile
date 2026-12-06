@@ -14,7 +14,8 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   The clock, status row, media and pinned apps also offer their own *settings* there.
   Widgets are evenly spaced; add **gap** widgets (as many as you like) where you want more room.
 - **Spaces window:** every space and its widgets as one tree. Tap a name to change or remove it, drag `≡` to
-  move a widget, also into another space, or add with *[+] add*.
+  move a widget, also into another space, or add with *[+] add*. Each space folds and unfolds with `▸`/`▾`
+  (folded ones show how many widgets they hold); the `≡` on the left of a space moves the whole space.
 - **Endless swiping** (Layout, off by default): past the last space comes the first again.
 - **Gaps:** the edges either uniform (one value) or free (top, bottom, sides), and between widgets on its own.
   The tallest widget in a space grows into the room that is left; app list widgets share it evenly.
@@ -55,7 +56,8 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   camera and microphone (red while an app uses them), ringer, network (tap for the network panel),
   volume (tap to mute or unmute) and brightness (tap to switch Night Light) with level bars: slide on the level bar
   at once, slide up or down on the icon, or hold and slide (up and down or sideways as chosen), weather
-  (icon, icon and temperature, or temperature, in °C or °F), lamp, battery and a gear for the settings.
+  (icon, icon and temperature, or temperature, in °C or °F), lamp, battery, a spaces button (opens the spaces
+  window, to add and arrange spaces) and a gear for the settings.
   The first sits on the left, the others on the right, sliding sideways if they do not all fit. Icons only unless you choose to show the battery %.
   Holding the thin strip above the bar opens the same menu as holding an empty spot. Tap the `*` for a second row with the
   icons of the apps that have notifications; tap one to open it.
@@ -86,8 +88,11 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   change on screen as you set them.
 - **Colors:** widget background (its opacity, real transparency, is set in its own window), text, dim text, accent, and the
   solid wallpaper color. A wallpaper picture can also be darkened.
-- A menu longer than the window shows a scrollbar on its right, and settings
-  windows start with a *search...* row.
+- Menus are as wide as the spaces (the same side gaps). A menu longer than the window shows a scrollbar on
+  its right, and settings windows start with a *search...* row: type in it and the matching settings take the
+  place of the window's rows. **Menu keyboard** (Look, off by default) has the keyboard up as a menu opens.
+- Text fields (app search, settings search, web search) have a blinking block cursor, as a terminal does
+  (Android 10 and newer).
 - In any menu, Android's Back goes up one level, like the *< Back* button.
 - **Long press on empty home screen space:** wallpaper, lines and frames, or all settings. Settings are grouped
   in sections that open one at a time, and can be searched.

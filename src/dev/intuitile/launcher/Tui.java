@@ -137,16 +137,60 @@ final class Tui {
         dialog.setContentView(frame);
     }
 
-    /** "search..." as the first row, so the way to search is plain to see. */
-    Tui search(Runnable command) {
-        TextView row = label("", theme.fg);
-        row.setText(theme.searchHint("search..."));
+    /** Fills rows matching what was typed in the search row; "close" closes the window. */
+    interface Results {
+        void fill(String text, LinearLayout into, Runnable close);
+    }
+
+    /** Whether the keyboard comes up with the window, for the search row. */
+    private boolean typing;
+
+    /**
+     * "search..." as the first row, so the way to search is plain to see. Typing in it
+     * shows the matching settings in place of the window's rows; with the option on, it
+     * has the keyboard from the start.
+     */
+    Tui search(Results results) {
+        EditText row = new EditText(context);
+        row.setTypeface(theme.mono);
+        row.setTextSize(16);
+        row.setTextColor(theme.fg);
+        row.setHintTextColor(theme.fg);
+        row.setHint(theme.searchHint("search..."));
+        row.setSingleLine(true);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinHeight(theme.dp(46));
+        row.setPadding(theme.dp(12), theme.dp(4), theme.dp(12), theme.dp(4));
         row.setBackground(theme.pressable());
         row.setContentDescription("Search settings");
-        row.setOnClickListener(v -> {
-            dialog.dismiss();
-            command.run();
+        row.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        theme.cursor(row);
+        // the window's own rows, set aside while results are shown
+        java.util.List<View> own = new java.util.ArrayList<>();
+        row.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void afterTextChanged(android.text.Editable s) {
+                String text = s.toString().trim();
+                if (own.isEmpty() && !text.isEmpty()) {
+                    for (int i = 0; i < rows.getChildCount(); i++) own.add(rows.getChildAt(i));
+                }
+                rows.removeAllViews();
+                if (text.isEmpty()) {
+                    for (View v : own) rows.addView(v);
+                    own.clear();
+                } else {
+                    results.fill(text, rows, dialog::dismiss);
+                }
+            }
         });
+        row.setOnEditorActionListener((v, action, event) -> {
+            // Go: the first match
+            if (!own.isEmpty() && rows.getChildCount() > 0) rows.getChildAt(0).performClick();
+            return true;
+        });
+        typing = theme.prefs.getBoolean("menuKeyboard", false);
+        if (typing) row.post(row::requestFocus);
         header.addView(row, new LinearLayout.LayoutParams(-1, -2));
         return this;
     }
@@ -324,6 +368,7 @@ final class Tui {
         field.setSingleLine(true);
         // typing replaces the old value; a tap places the cursor to edit it
         field.setSelectAllOnFocus(true);
+        theme.cursor(field);
         field.post(field::requestFocus);
         field.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         field.setOnEditorActionListener((v, action, event) -> {
@@ -452,11 +497,17 @@ final class Tui {
             return true;
         });
         if (!theme.animations) dialog.getWindow().setWindowAnimations(0);
+        if (typing) {
+            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+                    | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
         dialog.show();
         Window w = dialog.getWindow();
         w.setBackgroundDrawable(new ColorDrawable(0));
         WindowManager.LayoutParams p = w.getAttributes();
-        p.width = Math.round(context.getResources().getDisplayMetrics().widthPixels * 0.84f);
+        // as wide as the spaces: the same side gaps
+        p.width = Math.max(theme.dp(240),
+                context.getResources().getDisplayMetrics().widthPixels - 2 * theme.gap("gapSides"));
         if (bottom) {
             p.gravity = Gravity.BOTTOM;
             p.y = theme.dp(24);
