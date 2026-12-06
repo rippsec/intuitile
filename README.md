@@ -23,7 +23,7 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
 - **Widgets here** lists a space's widgets in order: drag `≡` to move, `[x]` to remove, tap for settings.
   **Add widgets** is its own window.
 - **Notifications** widget: tap the heading to show the icons of the apps with something unread (scroll
-  sideways if there are many); tap one to open the app, or `≡` for the full list. For privacy the icons are
+  sideways if there are many); tap one to open the app. The full list is in the widget's settings (hold it). For privacy the icons are
   hidden again whenever you leave the launcher. Widgets *fill* the space from the top gap to the bottom
   gap, so every space lines up, or sit *centred*.
 - **Apps tiled / work tiled** widgets: the app lists inside a space, filling it between the gaps; two in one
@@ -67,7 +67,7 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
   The weather place, notification list and sketch are not included.
 - **Your own widgets:** see [docs/WIDGETS.md](docs/WIDGETS.md).
 - **Home:** clock, date, media controls and as many pinned apps as you like, in a box that
-  scrolls (hold it to choose how many rows show).
+  scrolls (hold it to choose how many rows show, and for an optional scrollbar on its right).
 - **Weather:** tap "enable weather" to allow approximate location, or long-press to type a city instead.
   Coordinates are rounded (to about 10 km from location) and sent to [Open-Meteo](https://open-meteo.com/)
   (data CC BY 4.0). It refreshes at most every 30 minutes, only while the home screen is shown.

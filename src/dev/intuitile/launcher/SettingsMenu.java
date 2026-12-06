@@ -766,7 +766,7 @@ final class SettingsMenu {
 
     /** Whether the hold panel of this widget offers settings of its own. */
     static boolean hasSettings(String name) {
-        return name.equals("clock") || name.equals("media")
+        return name.equals("clock") || name.equals("media") || name.equals("notices")
                 || name.equals("pinned") || name.equals("world clock") || name.equals("termux")
                 || TerminalWidget.is(name);
     }
@@ -804,6 +804,9 @@ final class SettingsMenu {
                 }
                 w.item("[+] add a city >", () -> open(addZone()));
                 break;
+            case "notices":
+                w.item("all notifications >", activity::showNotices);
+                break;
             case "media":
                 w.item("audio icons .... " + Palette.title(mediaIcons()), () -> {
                     nextMediaIcons();
@@ -818,6 +821,7 @@ final class SettingsMenu {
                 });
                 toggle(w, "pinnedFrame", "frame", true, here);
                 toggle(w, "pinnedLines", "lines between apps", true, here);
+                toggle(w, "pinnedScrollbar", "scrollbar", false, here);
         }
         w.item("< back", () -> activity.widgetPanel(name));
         return w.show();

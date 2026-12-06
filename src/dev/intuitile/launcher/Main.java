@@ -1107,7 +1107,19 @@ public final class Main extends Activity {
         };
         // lets it scroll inside the page, which scrolls too; sideways swipes still change space
         scroll.setNestedScrollingEnabled(true);
-        scroll.setVerticalScrollBarEnabled(false);
+        // optional: a bar on the right, always shown, as in the menus
+        boolean bar = theme.prefs.getBoolean("pinnedScrollbar", false);
+        scroll.setVerticalScrollBarEnabled(bar);
+        if (bar) {
+            scroll.setScrollbarFadingEnabled(false);
+            scroll.setVerticalScrollbarPosition(View.SCROLLBAR_POSITION_RIGHT);
+            scroll.setScrollBarSize(dp(4));
+            scroll.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
+            if (Build.VERSION.SDK_INT >= 29) {
+                scroll.setVerticalScrollbarThumbDrawable(new ColorDrawable(theme.fg));
+                scroll.setVerticalScrollbarTrackDrawable(new ColorDrawable(theme.press));
+            }
+        }
         scroll.setBackground(box);
         scroll.setPadding(dp(1), dp(1), dp(1), dp(1));
         scroll.addView(pinned);
@@ -1665,12 +1677,6 @@ public final class Main extends Activity {
                 icon.setOnClickListener(v -> launch(a));
                 icons.addView(icon);
             }
-            TextView all = text("\u2261", 20, theme.dim);
-            all.setPadding(dp(10), dp(6), dp(10), dp(6));
-            all.setBackground(theme.pressable());
-            all.setContentDescription("All notifications");
-            all.setOnClickListener(v -> showNotices());
-            icons.addView(all);
         }
         // nothing left: the rows close
         if (waiting.isEmpty()) {
@@ -1815,7 +1821,8 @@ public final class Main extends Activity {
     }
 
     /** The home screen's list of apps with unread notifications. */
-    private void showNotices() {
+    /** The list of every notification's app; from the notifications widget's settings. */
+    void showNotices() {
         Tui w = new Tui(this, theme, "Notifications");
         if (!MediaBar.allowed(this)) {
             w.note("Notification access is off.");
