@@ -65,6 +65,7 @@ final class Backup {
         if (e.key.equals("zones")) return e.type.equals("s") && v.matches("[A-Za-z0-9_+\\-/\n]{0,1000}");
         if (e.key.matches("fillAlpha|shadowAlpha|glowAlpha")) return e.type.equals("i") && v.matches("\\d{1,2}|100");
         if (e.key.matches("shadowColour|glowColour")) return e.type.equals("i") && v.matches("-?\\d{1,10}");
+        if (e.key.equals("textScale")) return e.type.equals("i") && v.matches("[7-9][05]|1[0-4][05]|150");
         if (e.key.equals("termText")) return e.type.equals("i") && v.matches("[7-9]|1\\d|2[0-4]");
         if (e.key.equals("pinnedRows")) return e.type.equals("i") && v.matches("[3-9]|10");
         if (e.key.matches("beside:[a-z :0-9]{1,30}")) return flag(e);

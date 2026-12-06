@@ -237,6 +237,7 @@ final class SettingsMenu {
         e.add(new Entry(look, "colors", "wheel hex custom colour", toColours));
         e.add(new Entry(look, "wallpaper", "picture background image", toWall));
         e.add(new Entry(look, "font", "text typeface", () -> open(choose("font", "Font", Theme.FONTS))));
+        e.add(new Entry(look, "text size", "font size bigger smaller scale zoom larger", () -> open(textSize())));
         e.add(new Entry(look, "text style", "box fill frame shadow glow readability",
                 () -> open(textStyle())));
         e.add(new Entry(look, "lines & frames", "border divider", toLines));
@@ -433,6 +434,7 @@ final class SettingsMenu {
         w.item("text style ..... " + Palette.title(t.prefs.getString("backing", Theme.BACKINGS[0])),
                 () -> open(textStyle()));
         w.item("lines & frames .. >", () -> open(lines()));
+        w.item("text size ...... " + t.prefs.getInt("textScale", 100) + "%", () -> open(textSize()));
         w.item("settings keyboard .. " + (t.prefs.getBoolean("menuKeyboard", true) ? "On" : "Off"), () -> {
             t.prefs.edit().putBoolean("menuKeyboard", !t.prefs.getBoolean("menuKeyboard", true)).apply();
             open(look());
@@ -1510,6 +1512,26 @@ final class SettingsMenu {
         return w.show();
     }
 
+    /** All text larger or smaller at once; a widget's own size (hold it) still applies on top. */
+    private Dialog textSize() {
+        Theme t = activity.theme;
+        Tui w = window("Text size");
+        w.stepper("size %", t.prefs.getInt("textScale", 100), 5, 70, 150, value -> {
+            t.prefs.edit().putInt("textScale", value).apply();
+            apply("textsize");
+        });
+        w.note("Every text: widgets, app lists, the bar and menus. A widget made bigger or smaller "
+                + "(hold it) keeps that step on top of this.");
+        if (t.prefs.getInt("textScale", 100) != 100) {
+            w.item("back to 100%", () -> {
+                t.prefs.edit().remove("textScale").apply();
+                apply("textsize");
+            });
+        }
+        w.item("< back", () -> open(look()));
+        return w.show();
+    }
+
     /** Text styles; the chosen one opens to show its colours and opacity. */
     private Dialog textStyle() {
         Theme t = activity.theme;
@@ -1722,6 +1744,7 @@ final class SettingsMenu {
             case "home": open(home()); break;
             case "font": open(choose("font", "Font", Theme.FONTS)); break;
             case "backing": open(textStyle()); break;
+            case "textsize": open(textSize()); break;
             case "icons": open(appIcons()); break;
             case "widget": open(widgetSettings(space)); break;
             case "panel": activity.widgetPanel(space); break;

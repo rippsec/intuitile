@@ -91,6 +91,9 @@ Plain Java, no libraries, no background work of its own. Android 5.0 or newer.
 - **Colors:** widget background, text, dim text, accent, and the solid wallpaper color. A wallpaper picture can
   also be darkened. Every color is picked the same way: a square for saturation and brightness, a hue bar, the
   hex code, and swatches to start from (the theme's colors, the last ones used, the wallpaper picture's).
+- **Text size** (Look, 70 to 150%): every text at once, widgets, app lists, the bar and menus. A widget made
+  bigger or smaller by holding it keeps that step on top. The app list's search hint shrinks to fit when a
+  wide font or a large size leaves it too little room.
 - **Text style** (Look): none, fill, frame, shadow or glow. The chosen one opens to show its own settings: the fill
   color (and the line color for frame) or the shadow or glow color, and an opacity slider.
 - Menus are as wide as the spaces (the same side gaps) and all of the same height, so `<` and `>` stay in one

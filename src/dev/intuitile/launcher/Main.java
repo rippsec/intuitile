@@ -62,6 +62,21 @@ import java.util.List;
 import java.util.Locale;
 
 public final class Main extends Activity {
+    /**
+     * Text size, chosen under Look: Android's own font scale times this, so every text the
+     * launcher draws (widgets, lists, menus) grows or shrinks together.
+     */
+    @Override protected void attachBaseContext(android.content.Context base) {
+        int percent = base.getSharedPreferences("ui", MODE_PRIVATE).getInt("textScale", 100);
+        if (percent != 100) {
+            android.content.res.Configuration c =
+                    new android.content.res.Configuration(base.getResources().getConfiguration());
+            c.fontScale = c.fontScale * percent / 100f;
+            base = base.createConfigurationContext(c);
+        }
+        super.attachBaseContext(base);
+    }
+
     private final class App implements Sort.Item {
         /** "component", or "component#serial" for apps of another profile. */
         /** What is shown: the app's own name, tagged if shared, or the user's. */
@@ -1249,7 +1264,12 @@ public final class Main extends Activity {
         search.setHint(theme.searchHint(drawer.work ? "Work" : "All Apps"));
         search.setBackground(null);
         search.setSingleLine(true);
-        search.setPadding(dp(16), dp(18), 0, dp(14));
+        search.setPadding(dp(16), dp(18), dp(8), dp(14));
+        // a wide font or a large text size: the hint gets smaller rather than run under the buttons
+        float full = search.getTextSize();
+        search.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol) fitHint(search, full);
+        });
         search.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
@@ -2057,6 +2077,23 @@ public final class Main extends Activity {
         drawPins();
     }
 
+    /** The largest text size up to "full" at which the field's hint fits its width. */
+    private void fitHint(EditText field, float full) {
+        field.setTag(full);
+        int room = field.getWidth() - field.getTotalPaddingLeft() - field.getTotalPaddingRight();
+        if (room <= 0 || field.getHint() == null) return;
+        android.text.TextPaint paint = new android.text.TextPaint(field.getPaint());
+        float size = full, least = Math.min(full, dp(12));
+        paint.setTextSize(size);
+        while (size > least && android.text.Layout.getDesiredWidth(field.getHint(), paint) > room) {
+            size -= 1;
+            paint.setTextSize(size);
+        }
+        if (Math.abs(size - field.getTextSize()) < 0.5f) return;
+        float chosen = size;
+        field.post(() -> field.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, chosen));
+    }
+
     private boolean hasWorkApps() {
         for (App a : apps) if (a.work) return true;
         return false;
@@ -2066,6 +2103,7 @@ public final class Main extends Activity {
         d.profile.setText(Format.glyph(d.work ? 0xF0F2 : 0xF007));
         d.profile.setContentDescription(d.work ? "Work apps: tap for personal" : "Personal apps: tap for work");
         d.search.setHint(theme.searchHint(d.work ? "Work" : "All Apps"));
+        fitHint(d.search, d.search.getTag() instanceof Float ? (Float) d.search.getTag() : d.search.getTextSize());
     }
 
     /** The app list over the space, as a swipe up opens it. */
